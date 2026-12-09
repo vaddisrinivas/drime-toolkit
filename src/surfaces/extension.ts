@@ -13,9 +13,9 @@ export async function generateExtension(outDir: string, runUrl = "http://localho
 
   const manifest = {
     manifest_version: 3,
-    name: "Drime Kit",
+    name: "drime-toolkit",
     version: "0.0.0",
-    description: "Every Drime Kit feature, generated into a popup.",
+    description: "Every drime-toolkit feature, generated into a popup.",
     action: { default_popup: "popup.html" },
     permissions: ["storage"],
     host_permissions: ["https://app.drime.cloud/*"],
@@ -24,7 +24,7 @@ export async function generateExtension(outDir: string, runUrl = "http://localho
   await writeFile(join(outDir, "manifest.json"), JSON.stringify(manifest, null, 2));
   await writeFile(join(outDir, "registry.json"), JSON.stringify(reg, null, 2));
   // popup.html uses host "extension" so the kernel routes ffmpeg -> wasm/bridge.
-  await writeFile(join(outDir, "popup.html"), uiHtml("Drime Kit — Extension", "extension", runUrl, reg));
+  await writeFile(join(outDir, "popup.html"), uiHtml("drime-toolkit — Extension", "extension", runUrl, reg));
 
   return { dir: outDir, ids: reg.map((r) => r.id) };
 }

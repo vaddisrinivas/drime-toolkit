@@ -1,0 +1,20 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          # The engine runs TypeScript directly via Node's type stripping (>= 23.6).
+          node-version: "24"
+      - name: Install ffmpeg (used by the media.* ops/tests)
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: npm install
+      - run: npm test

@@ -92,7 +92,7 @@ export function uiHtml(title: string, host: string, runUrl: string, reg = public
 export async function generateUi(outDir: string) {
   await mkdir(outDir, { recursive: true });
   const reg = publicRegistry();
-  await writeFile(join(outDir, "index.html"), uiHtml("Drime Kit — Web UI", "browser", "/run", reg));
+  await writeFile(join(outDir, "index.html"), uiHtml("drime-toolkit — Web UI", "browser", "/run", reg));
   await writeFile(join(outDir, "registry.json"), JSON.stringify(reg, null, 2));
   return { file: join(outDir, "index.html"), ids: reg.map((r) => r.id) };
 }

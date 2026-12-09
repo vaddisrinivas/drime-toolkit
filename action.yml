@@ -1,0 +1,57 @@
+name: "Upload to Drime"
+description: "Upload a file to Drime Cloud and output a public share link"
+author: "drime-toolkit"
+branding:
+  icon: "upload-cloud"
+  color: "blue"
+inputs:
+  token:
+    description: "Drime API token (create one at app.drime.cloud -> Settings -> Developers). Pass a secret."
+    required: true
+  path:
+    description: "Path to the file to upload (e.g. a release asset or build artifact)."
+    required: true
+  share:
+    description: "Create a public share link for the uploaded file."
+    required: false
+    default: "true"
+  allow-download:
+    description: "Allow downloads via the share link."
+    required: false
+    default: "true"
+  expires:
+    description: "Link expiry as an ISO date-time (e.g. 2026-12-31T00:00:00Z). Omit for no expiry."
+    required: false
+  password:
+    description: "Optional password for the share link."
+    required: false
+  base:
+    description: "Drime API base URL."
+    required: false
+    default: "https://app.drime.cloud/api/v1"
+  workspace-id:
+    description: "Drime workspace id."
+    required: false
+    default: "0"
+outputs:
+  url:
+    description: "Public share link for the uploaded file (empty when share is false)."
+    value: ${{ steps.up.outputs.url }}
+  entry-id:
+    description: "Drime file-entry id of the uploaded file."
+    value: ${{ steps.up.outputs.entry-id }}
+runs:
+  using: "composite"
+  steps:
+    - id: up
+      shell: bash
+      run: node "$GITHUB_ACTION_PATH/actions/upload.mjs"
+      env:
+        DRIME_API_TOKEN: ${{ inputs.token }}
+        DRIME_BASE: ${{ inputs.base }}
+        INPUT_PATH: ${{ inputs.path }}
+        INPUT_SHARE: ${{ inputs.share }}
+        INPUT_ALLOW_DOWNLOAD: ${{ inputs.allow-download }}
+        INPUT_EXPIRES: ${{ inputs.expires }}
+        INPUT_PASSWORD: ${{ inputs.password }}
+        INPUT_WORKSPACE_ID: ${{ inputs.workspace-id }}
