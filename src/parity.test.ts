@@ -27,8 +27,11 @@ test("parity: every surface exposes every feature", async () => {
   }
 });
 
-test("catalog: at least 200 features", () => {
-  assert.ok(registry.length >= 200, `only ${registry.length} features`);
+test("catalog: public ships NO stubs (every recipe is implemented, no todo op)", () => {
+  // Public is honest: it only carries recipes it actually implements. A `todo` op
+  // means an unimplemented stub — those live privately until ported here for real.
+  const stubs = registry.filter((f) => f.run.ops.includes("todo")).map((f) => f.id);
+  assert.equal(stubs.length, 0, `stub recipes in public: ${stubs.join(", ")}`);
 });
 
 test("runtime parity: every feature resolves a provider for every op on EVERY host", () => {
