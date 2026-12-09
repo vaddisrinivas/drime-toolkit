@@ -1,0 +1,15 @@
+# maturity: live — mint a time-boxed public link for one entry (official shareable-link + expiresAt).
+id: files.expiring-share
+summary: Create a share link that expires
+examples:
+  - drime files expiring-share 488163222 --expires 2026-12-31T00:00:00Z
+  - drime files expiring-share 488163222 --expires 2027-01-15T00:00:00Z --password hunter2
+effects: write
+needs: [api]
+args:
+  path: { type: string, desc: numeric entry id to share }
+options:
+  expires: { type: string, desc: "expiry as ISO date-time" }
+  password: { type: string, optional: true, desc: optional link password }
+steps:
+  - custom: sharelink

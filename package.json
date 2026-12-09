@@ -11,10 +11,14 @@
     "LICENSE",
     "README.md",
     "build.mjs",
+    "bin",
     "dist",
     "spec",
     "src"
   ],
+  "bin": {
+    "drime": "bin/drime.mjs"
+  },
   "main": "./dist/index.js",
   "exports": {
     ".": "./dist/index.js",

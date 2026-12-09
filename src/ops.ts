@@ -401,7 +401,18 @@ const searchOp: Op = {
   } }],
 };
 
+const unshareOp: Op = {
+  id: "unshare",
+  providers: [{ name: "api", supports: anyHost, async run(ctx, payload, _input, cfg) {
+    if (ctx.drime && cfg?.id != null) {
+      ctx.log(`unshare[api]: POST /file-entries/${cfg.id}/unshare (live)`);
+      await ctx.drime.request("POST", `/file-entries/${cfg.id}/unshare`, { body: { entryIds: [String(cfg.id)] } });
+    } else ctx.log(`unshare[api]: POST /file-entries/${cfg?.id}/unshare (simulated)`);
+    return accum(payload, "unshared", { id: cfg?.id, name: cfg?.name });
+  } }],
+};
+
 export const ops: Record<string, Op> = Object.fromEntries(
   [fetchOp, ffmpegOp, uploadOp, listOp, meOp, usageOp, walkOp, todoOp, setOp, notifyOp, trashOp,
-   mkdirOp, moveOp, copyOp, starOp, restoreOp, tagOp, searchOp].map((o) => [o.id, o]),
+   mkdirOp, moveOp, copyOp, starOp, restoreOp, tagOp, searchOp, unshareOp].map((o) => [o.id, o]),
 );

@@ -11,6 +11,9 @@ export { toJsonSchema } from "./jsonschema.ts";
 export { publicRegistry } from "./surface-data.ts";
 export * from "./types.ts"; // Host, Effects, Feature, NormStep, RunSpec, pipeline, schemaOf, flattenOps
 export { registry, byId, RECIPES_DIR } from "./registry.ts";
+// the Drime Cloud client (official endpoints), for surfaces/actions that talk to the live API
+export { createDrime, drimeFromEnv, DrimeError } from "./sdk/index.ts";
+export type { Drime, DrimeOptions, FileEntry } from "./sdk/index.ts";
 // surfaces — generic over an injected registry + ops, so a wrapper composes public∪private
 export { buildCli } from "./surfaces/cli.ts";
 export { buildMcp } from "./surfaces/mcp.ts";

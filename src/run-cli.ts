@@ -4,8 +4,12 @@
 //   node proof/parity/run-cli.ts storage list / --limit 2
 //   node proof/parity/run-cli.ts            (help)
 import { buildCli } from "./surfaces/cli.ts";
+import { drimeFromEnv } from "./sdk/index.ts";
 
-const cli = buildCli();
+// Live client when DRIME_API_TOKEN is set; otherwise undefined -> ops run simulated.
+let drime;
+try { drime = drimeFromEnv(); } catch { /* no token: simulated mode */ }
+const cli = buildCli(undefined, { drime });
 const argv = process.argv.slice(2);
 
 if (argv.length === 0) {

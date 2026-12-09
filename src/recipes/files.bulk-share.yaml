@@ -1,0 +1,18 @@
+# maturity: live — search by query, mint a public share link for each match, collect the links.
+id: files.bulk-share
+summary: Create share links for every file matching a query
+examples:
+  - drime files bulk-share invoice
+  - drime files bulk-share "2026 report" --allow-download false
+effects: write
+needs: [api]
+args:
+  query: { type: string, desc: search query }
+options:
+  allow-download: { type: boolean, default: true, desc: allow downloads via the links }
+steps:
+  - { op: search, as: hits, with: { query: "{{input.query}}" } }
+  - foreach: vars.hits.entries
+    as: e
+    do:
+      - { custom: sharelink, with: { id: "{{item.id}}", allow-download: "{{input.allow-download}}" } }

@@ -49,18 +49,33 @@ const thumbnail: Op = {
   ],
 };
 
-// Create a share link. Pure API, so it runs on every host.
+// Create a public share link. Pure API (official POST /file-entries/{id}/shareable-link),
+// so it runs on every host. Live when a client + a numeric entry id are present,
+// else simulated. The entry id comes from an upstream upload (payload.entryId),
+// a step `with: { id }`, or a numeric `path`/`entryId` input.
+const isIsoDate = (v: unknown) => typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v);
 const sharelink: Op = {
   id: "sharelink",
   providers: [
     {
       name: "api",
       supports: () => true,
-      async run(ctx, payload, input) {
+      async run(ctx, payload, input, cfg) {
+        const raw = (payload as any).entryId ?? cfg?.id ?? input?.entryId ?? input?.path;
+        const entryId = typeof raw === "number" ? raw : /^\d+$/.test(String(raw ?? "")) ? Number(raw) : undefined;
+        const allowDownload = cfg?.["allow-download"] ?? cfg?.allowDownload ?? input?.["allow-download"] ?? input?.policy?.download ?? true;
+        const password = cfg?.password ?? input?.password ?? input?.policy?.password;
+        const expiresAt = cfg?.expiresAt ?? input?.expiresAt ?? (isIsoDate(input?.expires) ? input.expires : undefined);
+        const shares = ((payload as any).shares as any[]) ?? [];
+        if (ctx.drime && entryId != null) {
+          ctx.log(`sharelink[api]: POST /file-entries/${entryId}/shareable-link (live)`);
+          const link = await ctx.drime.shareLink(entryId, { allowDownload: !!allowDownload, password, expiresAt });
+          return { ...payload, location: link.url, shareUrl: link.url, shareHash: link.hash, shares: shares.concat([{ id: entryId, url: link.url }]) };
+        }
         const id = Math.random().toString(36).slice(2, 8);
-        const emails = Array.isArray(input.emails) ? input.emails : [];
-        ctx.log(`sharelink[api]: POST /shares path=${input.path} expires=${input.expires} notify=${emails.length} policy=${JSON.stringify(input.policy ?? {})} (simulated)`);
-        return { ...payload, location: `drime://share/${id}` };
+        const url = `drime://share/${id}`;
+        ctx.log(`sharelink[api]: POST /file-entries/${raw}/shareable-link expires=${expiresAt ?? "never"} download=${allowDownload} (simulated)`);
+        return { ...payload, location: url, shareUrl: url, shares: shares.concat([{ id: entryId ?? raw, url }]) };
       },
     },
   ],

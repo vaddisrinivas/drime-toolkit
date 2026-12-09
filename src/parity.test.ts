@@ -132,6 +132,30 @@ test("files.sharelink: array/object flow through a real recipe (browser host)", 
   assert.match(String(r.result.location), /^drime:\/\/share\//);
 });
 
+test("files.release: upload + share link yields a shareUrl", async () => {
+  const f = byId("files.release")!;
+  const r = await run(f, { input: "x" }, { host: "browser", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.match(String(r.result.shareUrl), /^drime:\/\/share\//);
+  assert.equal(r.providersUsed.sharelink, "api");
+});
+
+test("files.bulk-share: one collected link per match", async () => {
+  const f = byId("files.bulk-share")!;
+  const r = await run(f, { query: "report" }, { host: "browser", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.ok(Array.isArray(r.result.shares), "collects a shares list");
+  assert.ok((r.result.shares as any[]).length >= 2, "two simulated entries match 'report'");
+});
+
+test("account.report: summarizes identity + usage in one call", async () => {
+  const f = byId("account.report")!;
+  const r = await run(f, {}, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.ok((r.result.report as any)?.user, "report includes identity");
+  assert.ok((r.result.report as any)?.usage, "report includes usage");
+});
+
 test("grammar: foreach + when + templated with (the 73% loop case)", async () => {
   const y = [
     "id: x.clean",

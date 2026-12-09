@@ -1,0 +1,11 @@
+# maturity: live — revoke public sharing on an entry (official POST /file-entries/{id}/unshare).
+id: files.revoke-share
+summary: Revoke the public share on a file
+examples:
+  - drime files revoke-share 488163222
+effects: write
+needs: [api]
+args:
+  path: { type: string, desc: numeric entry id to unshare }
+steps:
+  - { op: unshare, with: { id: "{{input.path}}" } }

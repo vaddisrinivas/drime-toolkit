@@ -1,0 +1,20 @@
+# maturity: live — make a backup subfolder, then copy every match of a query into it.
+id: backup.snapshot
+summary: Copy files matching a query into a backup folder
+examples:
+  - drime backup snapshot report
+  - drime backup snapshot invoices --into archive --tag 2026
+effects: write
+needs: [api]
+args:
+  query: { type: string, desc: which files to snapshot }
+options:
+  into: { type: string, default: backups, desc: parent folder for the snapshot }
+  tag: { type: string, default: snapshot, desc: name of the snapshot subfolder }
+steps:
+  - { op: mkdir, as: dest, with: { path: "{{input.into}}/{{input.tag}}" } }
+  - { op: search, as: hits, with: { query: "{{input.query}}" } }
+  - foreach: vars.hits.entries
+    as: e
+    do:
+      - { op: copy, with: { id: "{{item.id}}", name: "{{item.name}}", to: "{{input.into}}/{{input.tag}}" } }

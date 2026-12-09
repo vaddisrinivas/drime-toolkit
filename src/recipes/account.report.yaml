@@ -1,0 +1,11 @@
+# maturity: live — a one-call account summary: identity + space usage, shaped into a report.
+id: account.report
+summary: Report who you are and how much space you use
+examples:
+  - drime account report
+effects: read
+needs: [api]
+steps:
+  - { op: me, as: who }
+  - { op: usage, as: space }
+  - { op: set, with: { report: { user: "{{vars.who.entry}}", usage: "{{vars.space.entry}}" } } }

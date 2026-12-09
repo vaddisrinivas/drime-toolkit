@@ -1,5 +1,5 @@
 // Typed Drime Cloud client. Types are generated from spec/drime.openapi.yaml
-// (bash spec/apply-overlay.sh); this file adds auth, retries, pagination; uploads.ts adds multipart/download/folders.
+// (npm run sdk:gen); this file adds auth, retries, pagination; uploads.ts adds multipart/download/folders.
 // Runtime-neutral: works in Node, browsers, extensions and Workers.
 import createClient from "openapi-fetch";
 import type { paths } from "./schema.d.ts";
@@ -149,6 +149,21 @@ export function createDrime(opts: DrimeOptions = {}) {
     ensureFolder: (path: string, o?: { parentId?: number | null; create?: boolean }) => up.ensureFolder(core, path, o),
     /** Move entries to trash (never deletes forever). */
     trash: (ids: (number | string)[]) => up.trash(core, ids),
+    /** Create a public shareable link for an entry; returns the link plus its viewer url. */
+    async shareLink(
+      entryId: number | string,
+      o: { password?: string; expiresAt?: string; allowEdit?: boolean; allowDownload?: boolean } = {},
+    ): Promise<{ hash?: string; url?: string; [k: string]: unknown }> {
+      const body: Record<string, unknown> = {};
+      if (o.password != null) body.password = o.password;
+      if (o.expiresAt != null) body.expiresAt = o.expiresAt;
+      if (o.allowEdit != null) body.allowEdit = o.allowEdit;
+      if (o.allowDownload != null) body.allowDownload = o.allowDownload;
+      const j: any = await request("POST", `/file-entries/${entryId}/shareable-link`, { body });
+      const link = j?.link ?? j?.data ?? j;
+      const hash: string | undefined = link?.hash;
+      return { ...link, hash, url: hash ? `${core.appOrigin}/drive/s/${hash}` : undefined };
+    },
   };
 }
 
