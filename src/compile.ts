@@ -68,17 +68,19 @@ function normalizeSteps(steps: StepYaml[]): NormStep[] {
   });
 }
 
-function validateSteps(steps: NormStep[], file: string) {
+function validateSteps(steps: NormStep[], file: string, extra: Set<string>) {
+  const knownOps = new Set([...Object.keys(ops), ...extra]);
+  const knownCustom = new Set([...Object.keys(customOps), ...extra]);
   for (const s of steps) {
     if (s.kind === "stop") continue;
     if (s.kind === "op") {
       if (s.custom) {
-        if (!(s.op in customOps)) throw new Error(`${file}: custom step "${s.op}" not found (registered: ${Object.keys(customOps).join(", ") || "none"})`);
-      } else if (!(s.op in ops)) {
-        throw new Error(`${file}: step "${s.op}" is not a known op (have: ${Object.keys(ops).join(", ")}); for recipe-specific logic use "- custom: ${s.op}"`);
+        if (!knownCustom.has(s.op)) throw new Error(`${file}: custom step "${s.op}" not found (registered: ${[...knownCustom].join(", ") || "none"})`);
+      } else if (!knownOps.has(s.op)) {
+        throw new Error(`${file}: step "${s.op}" is not a known op (have: ${[...knownOps].join(", ")}); for recipe-specific logic use "- custom: ${s.op}"`);
       }
     } else {
-      validateSteps(s.do, file);
+      validateSteps(s.do, file, extra);
     }
   }
 }
@@ -159,7 +161,7 @@ const mapFields = (rec: Record<string, FieldSpecT>, file: string) =>
   Object.fromEntries(Object.entries(rec).map(([k, v]) => [k, fieldToZod(v, k, file)]));
 
 /** Compile one recipe document. Throws a precise error on anything invalid. */
-export function compileOne(text: string, filename = "<inline>", opts: { lenient?: boolean } = {}): Feature {
+export function compileOne(text: string, filename = "<inline>", opts: { lenient?: boolean; extraOps?: string[] | Record<string, unknown> } = {}): Feature {
   let raw: unknown;
   try {
     raw = parseYaml(text);
@@ -174,7 +176,8 @@ export function compileOne(text: string, filename = "<inline>", opts: { lenient?
 
   // normalize + validate steps against the shared ops and the custom-op registry
   const steps = normalizeSteps(d.steps as StepYaml[]);
-  if (!opts.lenient) validateSteps(steps, filename);
+  const extra = new Set(Array.isArray(opts.extraOps) ? opts.extraOps : Object.keys(opts.extraOps ?? {}));
+  if (!opts.lenient) validateSteps(steps, filename, extra);
 
   return {
     id: d.id,
@@ -192,9 +195,9 @@ export function compileOne(text: string, filename = "<inline>", opts: { lenient?
 }
 
 /** Compile every *.yaml in a directory into the registry. */
-export function compileRecipes(dir: string): Feature[] {
+export function compileRecipes(dir: string, opts: { extraOps?: string[] | Record<string, unknown> } = {}): Feature[] {
   const files = readdirSync(dir).filter((f) => f.endsWith(".yaml") || f.endsWith(".yml")).sort();
-  const feats = files.map((f) => compileOne(readFileSync(join(dir, f), "utf8"), f));
+  const feats = files.map((f) => compileOne(readFileSync(join(dir, f), "utf8"), f, { extraOps: opts.extraOps }));
   const seen = new Set<string>();
   for (const f of feats) {
     if (seen.has(f.id)) throw new Error(`duplicate recipe id: ${f.id}`);
