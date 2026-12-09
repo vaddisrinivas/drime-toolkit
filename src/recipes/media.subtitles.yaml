@@ -1,0 +1,35 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (39 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: media.subtitles
+summary: Transcribe a Drime video/audio file with local whisper and upload a
+  .srt next to it
+examples:
+  - drime media subtitles Videos/talk.mp4
+  - drime media subtitles 12345 --model ~/models/ggml-base.en.bin --language en
+effects: write
+needs:
+  - api
+  - fs
+  - process
+args:
+  video:
+    type: string
+    desc: Drime file id or path
+options:
+  model:
+    type: string
+    desc: "whisper.cpp ggml model path (or WHISPER_MODEL); for openai-whisper: model
+      name"
+    optional: true
+  language:
+    type: string
+    default: auto
+    desc: Spoken language code, or auto
+  overwrite:
+    type: boolean
+    default: false
+    desc: Upload a new .srt even if one already exists next to the video
+steps:
+  - op: todo
+    with:
+      impl: media.subtitles

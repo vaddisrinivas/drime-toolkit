@@ -1,0 +1,36 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (82 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: docs.md-sync
+summary: Two-way sync between a local notes folder (SilverBullet space,
+  TiddlyWiki tiddlers, wiki repo) and a Drime folder; conflicts keep both
+examples:
+  - drime docs md-sync ~/silverbullet-space 'Notes/space'
+  - drime docs md-sync ./tiddlers Wiki --ext tid,json
+effects: destructive
+needs:
+  - api
+  - fs
+args:
+  local:
+    type: string
+    desc: Local folder
+  remote:
+    type: string
+    desc: Drime folder path (created if missing)
+options:
+  ext:
+    type: string
+    default: md,txt,tid,json,html,css,js,png,jpg,jpeg,gif,svg,pdf
+    desc: Comma-separated extensions to sync
+  propagateDeletes:
+    type: boolean
+    default: false
+    desc: Deleting on one side trashes the other (never permanent); default
+      re-creates the file
+  dryRun:
+    type: boolean
+    default: false
+steps:
+  - op: todo
+    with:
+      impl: docs.md-sync

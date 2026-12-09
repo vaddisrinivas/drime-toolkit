@@ -1,0 +1,40 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (17 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: stream.plex-library
+summary: Build a Plex/Emby-friendly .strm library from a Drime folder (movies
+  get their own folder per title); reuses `media strm`
+examples:
+  - drime stream plex-library Movies --out /srv/plex/drime --url-template
+    'http://localhost:8080/Movies/{path}'
+effects: write
+needs:
+  - api
+  - fs
+args:
+  folder:
+    type: string
+    desc: Drime folder id or path
+options:
+  out:
+    type: string
+    default: ./plex-library
+    desc: Local library root to add in Plex/Emby
+  kind:
+    type: enum
+    values:
+      - movies
+      - shows
+    default: movies
+    desc: "movies: Title/Title.strm; shows: keep Show/Season/Episode tree"
+  urlTemplate:
+    type: string
+    desc: URL per file ({path} {id} {hash} {name} {base}); default Drime URL needs
+      an auth proxy, see `media strm`
+    optional: true
+  dryRun:
+    type: boolean
+    default: false
+steps:
+  - op: todo
+    with:
+      impl: stream.plex-library

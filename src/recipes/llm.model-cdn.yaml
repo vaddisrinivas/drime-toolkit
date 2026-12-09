@@ -1,0 +1,37 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (26 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: llm.model-cdn
+summary: "Publish a model weights file: upload, create an expiring share link,
+  print curl / wget / python download commands"
+examples:
+  - drime llm model-cdn ./model.safetensors --expires 14d
+effects: write
+needs:
+  - api
+  - fs
+args:
+  file:
+    type: string
+    desc: Local weights file (.safetensors, .gguf, .onnx, ...)
+options:
+  folder:
+    type: string
+    default: Drime Kit/Models
+    desc: Drime folder
+  expires:
+    type: string
+    default: 30d
+    desc: "Link expiry: duration (30d) or ISO time"
+  password:
+    type: string
+    desc: Link password (downloaders must send it in the browser; not usable with
+      curl)
+    optional: true
+  name:
+    type: string
+    desc: "Remote file name (default: basename)"
+    optional: true
+steps:
+  - op: todo
+    with:
+      impl: llm.model-cdn

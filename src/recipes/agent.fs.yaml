@@ -1,0 +1,49 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (30 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: agent.fs
+summary: "Agent workspace: ls/read/write/rm files by path inside agents/<agent>
+  (scoped, path-based)"
+examples:
+  - drime agent fs ls notes --agent scout
+  - drime agent fs write notes/todo.md --content '- ship' --agent scout
+effects: destructive
+needs:
+  - api
+args:
+  op:
+    type: enum
+    values:
+      - ls
+      - read
+      - write
+      - rm
+    desc: Operation
+  path:
+    type: string
+    default: ""
+    desc: Path relative to the agent workspace
+options:
+  agent:
+    type: string
+    default: default
+    desc: Agent name; workspace is <root>/<agent>
+  root:
+    type: string
+    default: agents
+    desc: Drive folder holding agent workspaces
+  content:
+    type: string
+    desc: "write: file content (text, or base64 with --base64)"
+    optional: true
+  base64:
+    type: boolean
+    default: false
+    desc: read/write content as base64
+  apply:
+    type: boolean
+    default: false
+    desc: "rm: actually move to trash (default dry run)"
+steps:
+  - op: todo
+    with:
+      impl: agent.fs

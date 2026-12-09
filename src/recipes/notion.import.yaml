@@ -1,0 +1,52 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (28 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: notion.import
+summary: Copy one page or database straight between Notion, a Notion API JSON
+  file, a Markdown file and Drime Pages (no hub file)
+examples:
+  - drime notion import packages/pages/test/samples/notion-page.json --from
+    notion-json
+  - drime notion import <page-id> --from notion --to drime
+effects: write
+needs:
+  - api
+  - net
+  - fs
+args:
+  source:
+    type: string
+    desc: Page id, URL or file path, depending on --from
+options:
+  from:
+    type: enum
+    values:
+      - notion
+      - notion-json
+      - notion-public
+      - markdown
+      - drime
+    default: notion
+    desc: Where the page comes from
+  to:
+    type: enum
+    values:
+      - drime
+      - notion
+    default: drime
+    desc: Where it goes
+  parent:
+    type: string
+    desc: Notion parent page id (required with --to notion)
+    optional: true
+  database:
+    type: boolean
+    default: false
+    desc: Treat the source as a database (notion-json files are detected)
+  dryRun:
+    type: boolean
+    default: false
+    desc: Read and count; write nothing
+steps:
+  - op: todo
+    with:
+      impl: notion.import

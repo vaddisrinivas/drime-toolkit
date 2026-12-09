@@ -1,0 +1,35 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (28 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: data.dbt-archive
+summary: Archive dbt target/*.json (manifest, run_results, catalog, sources) per
+  run to Drime with a run summary
+examples:
+  - drime data dbt-archive target --project analytics --keep 90
+effects: write
+needs:
+  - api
+  - fs
+args:
+  target:
+    type: string
+    default: target
+    desc: dbt target dir containing manifest.json / run_results.json
+options:
+  dest:
+    type: string
+    default: dbt-archive
+    desc: Drime folder
+  project:
+    type: string
+    default: default
+    desc: Project name (subfolder)
+  keep:
+    type: number
+    min: 0
+    max: 9007199254740991
+    default: 0
+    desc: Keep newest N runs; older run folders go to trash (0 = keep all)
+steps:
+  - op: todo
+    with:
+      impl: data.dbt-archive

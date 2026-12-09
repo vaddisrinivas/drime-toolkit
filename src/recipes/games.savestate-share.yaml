@@ -1,0 +1,37 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (11 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: games.savestate-share
+summary: Upload an emulator save state or save file and print an expiring share
+  link (optional password) to send a friend
+examples:
+  - drime games savestate-share ~/saves/zelda.state1 --expires 3d --note 'before
+    the boss'
+effects: write
+needs:
+  - api
+  - fs
+args:
+  file:
+    type: string
+    desc: Local .state / .sav / .srm file
+options:
+  dest:
+    type: string
+    default: SaveStates
+    desc: Drime folder
+  expires:
+    type: string
+    default: 7d
+    desc: "Expiry: 7d, 12h or ISO"
+  password:
+    type: string
+    desc: Optional link password
+    optional: true
+  note:
+    type: string
+    desc: Free-text note stored in <file>.txt next to it
+    optional: true
+steps:
+  - op: todo
+    with:
+      impl: games.savestate-share

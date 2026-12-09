@@ -1,0 +1,37 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (37 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: jobs.worker
+summary: "Folder job queue: claim files from a Drime folder, run a local command
+  on each, move to done/ or failed/ with a log"
+examples:
+  - drime jobs worker --queue queues/thumbs --handler "magick {file} -resize
+    256x out.png"
+effects: write
+needs:
+  - api
+  - fs
+  - process
+options:
+  queue:
+    type: string
+    desc: Drive path of the queue folder
+  handler:
+    type: string
+    desc: Shell command; {file} is replaced by the quoted local path, e.g. "convert
+      {file} out.png"
+  max:
+    type: number
+    default: 10
+    desc: Max jobs per run
+  timeout:
+    type: number
+    default: 600
+    desc: Per-job timeout, seconds
+  dryRun:
+    type: boolean
+    default: false
+    desc: List pending jobs only
+steps:
+  - op: todo
+    with:
+      impl: jobs.worker

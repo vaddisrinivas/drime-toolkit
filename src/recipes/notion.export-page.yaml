@@ -1,0 +1,35 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (6 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: notion.export-page
+summary: Save a published Notion page or a Drime page as a portable .drime.json
+  file (icon, cover and all blocks)
+examples:
+  - drime notion export-page https://team.notion.site/Page-abc --out
+    page.drime.json
+  - drime notion export-page 8e68244b-0000-4000-8000-000000000000
+effects: write
+needs:
+  - api
+  - net
+  - fs
+args:
+  source:
+    type: string
+    desc: Published Notion page URL, or a Drime page uuid
+options:
+  from:
+    type: enum
+    values:
+      - drime
+      - notion-public
+    desc: "Force the source kind (default: a uuid is a Drime page, anything else a
+      Notion URL)"
+    optional: true
+  out:
+    type: string
+    desc: Output file (default <title>.drime.json)
+    optional: true
+steps:
+  - op: todo
+    with:
+      impl: notion.export-page

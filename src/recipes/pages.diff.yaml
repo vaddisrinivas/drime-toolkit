@@ -1,0 +1,27 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (12 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: pages.diff
+summary: "Compare a local Markdown file with a Drime page: which lines exist
+  only locally and which only in Drime"
+examples:
+  - drime pages diff notes/plan.md 8e68244b-0000-4000-8000-000000000000
+effects: read
+needs:
+  - api
+  - fs
+args:
+  file:
+    type: string
+    desc: Local Markdown file
+  page:
+    type: string
+    desc: Drime page uuid
+options:
+  context:
+    type: number
+    default: 2
+    desc: Unchanged lines to show around each change
+steps:
+  - op: todo
+    with:
+      impl: pages.diff

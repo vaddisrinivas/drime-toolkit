@@ -1,0 +1,27 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (29 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: comm.newsletter-archive
+summary: File inbound newsletters (.eml in a Drime folder, e.g. from an
+  email-forwarding rule) into a per-sender archive of readable HTML with an
+  index
+examples:
+  - drime comm newsletter-archive --inbox Inbox/newsletters
+effects: write
+needs:
+  - api
+options:
+  inbox:
+    type: string
+    default: Inbox/newsletters
+    desc: Drime folder where .eml files arrive
+  archive:
+    type: string
+    default: Newsletters
+    desc: Archive root folder
+  dryRun:
+    type: boolean
+    default: false
+steps:
+  - op: todo
+    with:
+      impl: comm.newsletter-archive

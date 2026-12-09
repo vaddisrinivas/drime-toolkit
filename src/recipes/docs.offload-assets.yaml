@@ -1,0 +1,53 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (35 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: docs.offload-assets
+summary: Move big docs assets (PDF, video, zip, images) out of a docs repo into
+  Drime and rewrite the links; backs the Docusaurus, MkDocs, Starlight/VitePress
+  and Sphinx plugins
+examples:
+  - drime docs offload-assets docs --site mysite --min-kb 512 --rewrite
+effects: destructive
+needs:
+  - api
+  - fs
+args:
+  dir:
+    type: string
+    desc: Docs folder (docs/, src/content/docs, ...)
+options:
+  ext:
+    type: string
+    default: pdf,zip,mp4,mov,webm,mp3,wav,psd,xlsx,pptx,docx,tar,gz,png,jpg,jpeg,gif,webp
+    desc: Extensions to offload
+  minKb:
+    type: number
+    default: 256
+    desc: Only files at least this big
+  site:
+    type: string
+    default: docs
+    desc: Site name for the Drive path
+  root:
+    type: string
+    default: Docs Assets
+    desc: Drive root folder
+  map:
+    type: string
+    default: drime-assets.json
+    desc: Map file written inside dir (relative path -> Drime URL); commit it
+  rewrite:
+    type: boolean
+    default: false
+    desc: Rewrite links in .md/.mdx/.rst/.html files to the Drime URLs
+  removeLocal:
+    type: boolean
+    default: false
+    desc: Delete the local copies after upload (only with --rewrite; they stay in
+      Drime)
+  dryRun:
+    type: boolean
+    default: false
+steps:
+  - op: todo
+    with:
+      impl: docs.offload-assets

@@ -1,0 +1,52 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (23 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: devflow.mobile-dist
+summary: "Distribute APK/IPA builds through Drime: versioned upload, expiring
+  share links, an install page and manifest"
+examples:
+  - drime devflow mobile-dist app-release.apk --app Shop --app-version 1.4.0
+    --channel beta
+effects: write
+needs:
+  - api
+  - fs
+args:
+  files:
+    type: array
+    items:
+      type: string
+    desc: Build files (.apk, .aab, .ipa)
+options:
+  app:
+    type: string
+    desc: App name
+  appVersion:
+    type: string
+    desc: Version label, e.g. 1.4.0+27
+  channel:
+    type: string
+    default: beta
+  notes:
+    type: string
+    desc: Release notes (text)
+    optional: true
+  root:
+    type: string
+    default: Builds
+    desc: Drive root folder
+  expires:
+    type: string
+    default: 30d
+  bundleId:
+    type: string
+    desc: iOS bundle id (enables a manifest.plist)
+    optional: true
+  ipaDirectUrl:
+    type: string
+    desc: HTTPS direct-download URL of the IPA (iOS OTA needs one; a Drime share
+      page link will not work)
+    optional: true
+steps:
+  - op: todo
+    with:
+      impl: devflow.mobile-dist

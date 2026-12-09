@@ -1,0 +1,45 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (22 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: games.modpack
+summary: "Host a mod pack: upload a local folder, write manifest.json (sha256,
+  size per file) and return a share link"
+examples:
+  - drime games modpack ./MyPack --version 2.1 --game 'Minecraft 1.21 Fabric'
+    --expires 30d
+effects: write
+needs:
+  - api
+  - fs
+args:
+  folder:
+    type: string
+    desc: Local mod pack folder (mods/, config/, ...)
+options:
+  name:
+    type: string
+    desc: Pack name (default folder name)
+    optional: true
+  version:
+    type: string
+    default: 1.0.0
+    desc: Pack version
+  game:
+    type: string
+    desc: Game / loader note, e.g. 'Minecraft 1.21 Fabric'
+    optional: true
+  dest:
+    type: string
+    default: ModPacks
+    desc: Drime root; pack goes to <dest>/<name>/<version>
+  expires:
+    type: string
+    desc: Share link expiry (7d, ISO)
+    optional: true
+  dryRun:
+    type: boolean
+    default: false
+    desc: List files and manifest, upload nothing
+steps:
+  - op: todo
+    with:
+      impl: games.modpack

@@ -1,0 +1,39 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (22 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: link.expire
+summary: Auto-expire share links older than a given age (expire = reversible, or delete)
+examples:
+  - drime link expire --older-than 30d
+  - drime link expire --older-than 90d --mode delete --apply
+effects: destructive
+needs:
+  - api
+options:
+  olderThan:
+    type: string
+    default: 30d
+    desc: Age threshold by link creation time (e.g. 30d, 12w)
+  folder:
+    type: string
+    desc: "Drive folder path or id to scan (default: whole drive)"
+    optional: true
+  mode:
+    type: enum
+    values:
+      - expire
+      - delete
+    default: expire
+    desc: "expire: set expiry to now (can be extended later); delete: remove the
+      link"
+  keepProtected:
+    type: boolean
+    default: false
+    desc: Skip links that have a password
+  apply:
+    type: boolean
+    default: false
+    desc: "Actually change links (default: dry run)"
+steps:
+  - op: todo
+    with:
+      impl: link.expire

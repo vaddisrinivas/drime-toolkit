@@ -1,0 +1,58 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (22 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: devflow.test-report
+summary: Upload a Playwright report/trace, Cypress videos+screenshots or a
+  Storybook build to Drime with expiring share links
+examples:
+  - drime devflow test-report playwright-report --kind playwright --project web
+    --name pr-42
+  - drime devflow test-report cypress --kind cypress --name $GITHUB_SHA
+effects: write
+needs:
+  - api
+  - fs
+args:
+  dir:
+    type: string
+    desc: "Local folder: playwright-report/, cypress/ (videos+screenshots),
+      storybook-static/ ..."
+options:
+  kind:
+    type: enum
+    values:
+      - playwright
+      - cypress
+      - storybook
+      - generic
+    default: generic
+    desc: What the folder is
+  name:
+    type: string
+    desc: "Run label, e.g. pr-42 or the commit sha (default: today)"
+    optional: true
+  project:
+    type: string
+    default: project
+    desc: Project name used in the Drive path
+  root:
+    type: string
+    default: CI Reports
+    desc: Drive root folder
+  expires:
+    type: string
+    default: 14d
+    desc: Share link expiry (duration or ISO time)
+  maxMb:
+    type: number
+    default: 256
+    desc: Refuse folders larger than this (zip mode)
+  maxFiles:
+    type: number
+    min: -9007199254740991
+    max: 9007199254740991
+    default: 100
+    desc: "Cypress mode: most files to upload"
+steps:
+  - op: todo
+    with:
+      impl: devflow.test-report

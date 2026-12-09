@@ -1,0 +1,34 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (47 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: ops.incident-attachments
+summary: Archive a PagerDuty incident (timeline, notes, alerts) or Opsgenie
+  alert (details, attachments) into Drime, optionally with a share link
+examples:
+  - PAGERDUTY_API_KEY=... drime ops incident-attachments pagerduty Q1ABC --share
+    7d
+effects: write
+needs:
+  - api
+  - net
+args:
+  provider:
+    type: enum
+    values:
+      - pagerduty
+      - opsgenie
+  id:
+    type: string
+    desc: Incident / alert id
+options:
+  dest:
+    type: string
+    default: incidents
+    desc: Drime folder; files go to <dest>/<provider>-<id>/
+  share:
+    type: string
+    desc: Also create an expiring link to the timeline (e.g. 7d)
+    optional: true
+steps:
+  - op: todo
+    with:
+      impl: ops.incident-attachments

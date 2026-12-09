@@ -1,0 +1,38 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (23 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: iot.trailcam
+summary: Archive trail camera / wildlife photos and videos from an SD card by
+  capture date (EXIF), with a per-camera sightings index
+examples:
+  - drime iot trailcam /Volumes/NO_NAME --camera creek-north
+effects: write
+needs:
+  - api
+  - fs
+args:
+  dir:
+    type: string
+    desc: SD card or folder with DCIM/ images and videos
+options:
+  camera:
+    type: string
+    default: trailcam
+    desc: Camera name / location
+  root:
+    type: string
+    default: Trail Cam
+    desc: Drive root folder
+  ext:
+    type: string
+    default: jpg,jpeg,png,mp4,avi,mov
+    desc: Extensions to archive
+  minAgeSec:
+    type: number
+    default: 30
+  dryRun:
+    type: boolean
+    default: false
+steps:
+  - op: todo
+    with:
+      impl: iot.trailcam

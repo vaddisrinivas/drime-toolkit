@@ -1,0 +1,47 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (17 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: dev.data-room
+summary: "Data room template: create a standard folder tree plus a README index
+  with per-folder share links (dry run by default)"
+examples:
+  - drime dev data-room 'Acme Seed' --apply
+effects: write
+needs:
+  - api
+args:
+  name:
+    type: string
+    desc: Data room name, e.g. 'Acme Seed 2027'
+options:
+  root:
+    type: string
+    default: data-rooms
+    desc: Drive folder for data rooms
+  template:
+    type: enum
+    values:
+      - startup
+      - m&a
+      - real_estate
+    default: startup
+    desc: Folder template
+  folders:
+    type: string
+    desc: Comma-separated custom folder list (overrides template)
+    optional: true
+  share:
+    type: boolean
+    default: true
+    desc: Create a share link per folder
+  expires:
+    type: string
+    desc: Share link expiry (ISO date)
+    optional: true
+  apply:
+    type: boolean
+    default: false
+    desc: Create folders/links (default dry run)
+steps:
+  - op: todo
+    with:
+      impl: dev.data-room

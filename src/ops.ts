@@ -264,6 +264,17 @@ const walkOp: Op = {
   } }],
 };
 
+// ---- todo: honest placeholder for a migrated recipe whose logic isn't ported yet.
+// Never pretends to succeed at the real work — it marks the step pending and says so. ----
+const todoOp: Op = {
+  id: "todo",
+  providers: [{ name: "pending", supports: anyHost, async run(ctx, payload, _input, cfg) {
+    const impl = cfg?.impl ?? "unknown";
+    ctx.log(`todo[pending]: "${impl}" is scaffolded (schema + surface exposure) but its logic is not implemented yet`);
+    return { ...payload, pending: impl, implemented: false };
+  } }],
+};
+
 // ---- set: the pure constructor. Merges its resolved `with` into the payload.
 // Used to shape previews/results and stand in for domain lookups in config. ----
 const setOp: Op = {
@@ -297,5 +308,5 @@ const trashOp: Op = {
 };
 
 export const ops: Record<string, Op> = Object.fromEntries(
-  [fetchOp, ffmpegOp, uploadOp, listOp, meOp, usageOp, walkOp, setOp, notifyOp, trashOp].map((o) => [o.id, o]),
+  [fetchOp, ffmpegOp, uploadOp, listOp, meOp, usageOp, walkOp, todoOp, setOp, notifyOp, trashOp].map((o) => [o.id, o]),
 );

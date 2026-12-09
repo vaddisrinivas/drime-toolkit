@@ -1,0 +1,52 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (71 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: storage.restore
+summary: Restore a `storage backup` snapshot from Drime into a local folder,
+  verifying its SHA-256 first (or --list / --check)
+examples:
+  - drime storage restore Backups/home-assistant --list
+  - drime storage restore Backups/home-assistant /tmp/restored
+  - "drime storage restore Backups/home-assistant --check   # monthly restore
+    drill"
+effects: write
+needs:
+  - api
+  - fs
+  - process
+args:
+  folder:
+    type: string
+    desc: Drime folder holding the snapshots (the backup dest)
+  target:
+    type: string
+    desc: Local folder to extract into (created if missing; must be empty unless
+      --force). Not needed with --list/--check
+    optional: true
+options:
+  snapshot:
+    type: string
+    default: latest
+    desc: '"latest", a snapshot file name, or a Drime file id'
+  prefix:
+    type: string
+    desc: Only consider snapshots with this prefix (needed if the folder holds
+      several backups)
+    optional: true
+  list:
+    type: boolean
+    default: false
+    desc: List snapshots and exit
+  check:
+    type: boolean
+    default: false
+    desc: "Restore drill: download, verify SHA-256 and test the archive, extract
+      nothing"
+  force:
+    type: boolean
+    default: false
+    desc: Extract into a non-empty folder (existing files with the same name are
+      overwritten)
+steps:
+  - op: todo
+    with:
+      impl: storage.restore

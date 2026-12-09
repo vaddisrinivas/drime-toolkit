@@ -1,0 +1,54 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (103 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: storage.backup
+summary: Back up a local folder as a dated .tar.gz in Drime, verify it
+  server-side, keep the newest N (restore with `storage restore`)
+examples:
+  - drime storage backup /backup 'Backups/home-assistant' --keep 14
+  - drime storage backup ~/app Backups/app --pre 'sqlite3 ~/app/app.db ".backup
+    ~/app/dump.db"' --exclude cache
+effects: write
+needs:
+  - api
+  - fs
+  - process
+args:
+  source:
+    type: string
+    desc: Local folder (or single file) to back up
+  dest:
+    type: string
+    desc: Drime folder path, created if missing
+options:
+  keep:
+    type: number
+    min: 1
+    max: 9007199254740991
+    default: 7
+    desc: Snapshots to keep; older ones go to trash (only after the new one verifies)
+  prefix:
+    type: string
+    desc: "Snapshot name prefix (default: source name)"
+    optional: true
+  exclude:
+    type: string
+    desc: tar --exclude pattern(s), e.g. node_modules
+    optional: true
+  pre:
+    type: string
+    desc: 'Shell command to run first, e.g. a DB dump into the source folder:
+      sqlite3 app.db ".backup dump.db"'
+    optional: true
+  verify:
+    type: boolean
+    desc: Default true. Check the stored file's SHA-256 against the local one before
+      pruning
+    optional: true
+  dryRun:
+    type: boolean
+    default: false
+    desc: Show what would happen without uploading or trashing
+steps:
+  - op: todo
+    with:
+      impl: storage.backup

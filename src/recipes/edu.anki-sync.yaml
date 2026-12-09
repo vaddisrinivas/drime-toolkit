@@ -1,0 +1,31 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (27 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: edu.anki-sync
+summary: Sync Anki .apkg decks and collection.media files to a Drime folder (new
+  or changed files only)
+examples:
+  - drime edu anki-sync ~/Documents/Anki --dest Anki
+effects: write
+needs:
+  - api
+  - fs
+args:
+  dir:
+    type: string
+    desc: Local folder with .apkg files (and optionally a collection.media subfolder)
+  dest:
+    type: string
+    default: Anki
+    desc: Drime folder
+options:
+  dryRun:
+    type: boolean
+    default: false
+  media:
+    type: string
+    default: collection.media
+    desc: Media subfolder name inside dir
+steps:
+  - op: todo
+    with:
+      impl: edu.anki-sync

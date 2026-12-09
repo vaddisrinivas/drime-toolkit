@@ -1,0 +1,33 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (24 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: data.datasette-db
+summary: "Build a SQLite database of drive metadata plus a Datasette
+  metadata.json (canned queries: biggest files, duplicates, shared)"
+examples:
+  - drime data datasette-db --out drime.db && datasette drime.db -m metadata.json
+effects: write
+needs:
+  - api
+  - fs
+args:
+  folder:
+    type: string
+    desc: "Drime folder (default: whole drive)"
+    optional: true
+options:
+  out:
+    type: string
+    default: drime.db
+    desc: SQLite file to write (metadata.json lands beside it)
+  folders:
+    type: boolean
+    default: false
+    desc: Include folder rows
+  to:
+    type: string
+    desc: Also upload the .db to this Drime folder
+    optional: true
+steps:
+  - op: todo
+    with:
+      impl: data.datasette-db

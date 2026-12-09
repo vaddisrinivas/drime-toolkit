@@ -1,0 +1,36 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (43 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: guard.export-tracking
+summary: Export Send & Track access logs (who opened which file, when, from
+  where) as JSONL or CEF for a SIEM
+examples:
+  - drime guard export-tracking --siem cef --out drime.cef
+  - drime guard export-tracking --incremental --out /var/log/drime.jsonl
+effects: read
+needs:
+  - api
+  - fs
+options:
+  siem:
+    type: enum
+    values:
+      - jsonl
+      - cef
+    default: jsonl
+    desc: Line format (--format is taken by the CLI output format)
+  out:
+    type: string
+    desc: "Write to this file (appends); default: return lines"
+    optional: true
+  since:
+    type: string
+    desc: Only events at/after this ISO time
+    optional: true
+  incremental:
+    type: boolean
+    default: false
+    desc: Only events newer than the last export (uses state)
+steps:
+  - op: todo
+    with:
+      impl: guard.export-tracking

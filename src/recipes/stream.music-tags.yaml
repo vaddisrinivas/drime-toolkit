@@ -1,0 +1,41 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (29 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: stream.music-tags
+summary: Fix messy music file names via MusicBrainz (Artist - Title from the
+  best match); dry run unless --apply; 1 request/second
+examples:
+  - drime stream music-tags Music/Inbox
+  - drime stream music-tags Music/Inbox --apply
+effects: write
+needs:
+  - api
+  - net
+args:
+  folder:
+    type: string
+    desc: Drime folder id or path with audio files
+options:
+  apply:
+    type: boolean
+    default: false
+    desc: "Rename in Drime (default: only show proposals)"
+  minScore:
+    type: number
+    default: 90
+    desc: Minimum MusicBrainz match score (0-100)
+  delayMs:
+    type: number
+    default: 1100
+    desc: "Pause between MusicBrainz requests (their limit: 1/s)"
+  userAgent:
+    type: string
+    desc: "User-Agent for MusicBrainz (default: DrimeKit/0.1 (+project URL)); also
+      MUSICBRAINZ_UA"
+    optional: true
+  recursive:
+    type: boolean
+    default: false
+steps:
+  - op: todo
+    with:
+      impl: stream.music-tags

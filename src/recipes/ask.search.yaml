@@ -1,0 +1,37 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (6 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: ask.search
+summary: Search the local drive index (BM25, plus vectors when an embedder is
+  configured) and return cited passages
+examples:
+  - drime ask search 'hotel spend cap'
+effects: read
+needs:
+  - fs
+args:
+  query:
+    type: string
+    desc: What to look for
+options:
+  k:
+    type: number
+    min: 1
+    max: 50
+    default: 8
+    desc: Max results
+  mode:
+    type: enum
+    values:
+      - hybrid
+      - bm25
+      - vector
+    default: hybrid
+    desc: Ranking mode (hybrid falls back to bm25 without an embedder)
+  db:
+    type: string
+    desc: Index file (default $DRIME_INDEX_DB or ~/.drime-toolkit/index/index.db)
+    optional: true
+steps:
+  - op: todo
+    with:
+      impl: ask.search

@@ -1,0 +1,78 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (38 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: notion.sync
+summary: Incremental Notion to Drime sync (two-way with the official API), with
+  conflict policies, deletes and a watch mode
+examples:
+  - drime notion sync <page-id> --from notion --two-way --on-conflict newest-wins
+  - drime notion sync https://team.notion.site/Wiki-abc --watch --interval 600
+effects: destructive
+needs:
+  - api
+  - net
+  - fs
+args:
+  source:
+    type: string
+    desc: Published Notion page URL, or a Notion page id (needs NOTION_TOKEN)
+options:
+  from:
+    type: enum
+    values:
+      - notion
+      - public
+    desc: "'notion' = official API with NOTION_TOKEN"
+    optional: true
+  twoWay:
+    type: boolean
+    default: false
+    desc: Also push Drime edits back to Notion (official API only)
+  onConflict:
+    type: enum
+    values:
+      - skip
+      - notion-wins
+      - drime-wins
+      - newest-wins
+    default: skip
+    desc: What to do when both sides changed
+  propagateDeletes:
+    type: boolean
+    default: false
+    desc: Trash/archive on one side what was deleted on the other
+  watch:
+    type: boolean
+    default: false
+    desc: Keep syncing every --interval seconds until stopped
+  interval:
+    type: number
+    default: 300
+    desc: Seconds between cycles in --watch mode
+  maxCycles:
+    type: number
+    desc: Stop after this many cycles (default 1, or unlimited with --watch)
+    optional: true
+  depth:
+    type: number
+    desc: Maximum sub-page depth
+    optional: true
+  concurrency:
+    type: number
+    default: 1
+    desc: Pages written in parallel
+  manifest:
+    type: string
+    desc: Id-map file (shared with migrate)
+    optional: true
+  state:
+    type: string
+    desc: Sync-state file (default .drime-toolkit/notion/sync/...)
+    optional: true
+  dryRun:
+    type: boolean
+    default: false
+    desc: Plan only; write nothing
+steps:
+  - op: todo
+    with:
+      impl: notion.sync

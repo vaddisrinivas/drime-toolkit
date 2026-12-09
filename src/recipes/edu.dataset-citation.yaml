@@ -1,0 +1,39 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (16 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: edu.dataset-citation
+summary: Write CITATION.cff, a file manifest and a citation.html into a dataset
+  folder; content id = hash of file list
+examples:
+  - drime edu dataset-citation Research/survey-2026 --title 'Survey 2026'
+    --authors 'Doe, Jane;Roe, Rick'
+effects: write
+needs:
+  - api
+args:
+  folder:
+    type: string
+    desc: Drime dataset folder
+options:
+  title:
+    type: string
+    desc: Dataset title
+  authors:
+    type: string
+    desc: Authors, semicolon-separated 'Family, Given'
+  year:
+    type: number
+    min: -9007199254740991
+    max: 9007199254740991
+    default: 2026
+  license:
+    type: string
+    default: CC-BY-4.0
+  share:
+    type: string
+    desc: Also create a share link for citation.html that expires after this long
+      (e.g. 30d)
+    optional: true
+steps:
+  - op: todo
+    with:
+      impl: edu.dataset-citation

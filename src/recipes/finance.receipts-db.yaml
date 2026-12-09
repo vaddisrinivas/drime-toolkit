@@ -1,0 +1,46 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (45 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: finance.receipts-db
+summary: Read receipts in a Drime folder with an LLM and add a row per receipt
+  to a Drime Pages database
+examples:
+  - drime finance receipts-db Receipts
+  - drime finance receipts-db Receipts --db 9a1b... --dry-run
+effects: write
+needs:
+  - api
+  - llm
+args:
+  folder:
+    type: string
+    desc: Drime folder id or path with receipt PDFs/photos
+options:
+  db:
+    type: string
+    desc: "Existing Drime database id to append to (default: create/reuse one per
+      folder)"
+    optional: true
+  title:
+    type: string
+    default: Receipts
+    desc: Title of the page + database when creating one
+  recursive:
+    type: boolean
+    default: false
+    desc: Include subfolders
+  max:
+    type: number
+    default: 25
+    desc: Max new receipts per run
+  model:
+    type: string
+    desc: LLM model id (must support vision/PDF)
+    optional: true
+  dryRun:
+    type: boolean
+    default: false
+    desc: Extract and show rows; write nothing
+steps:
+  - op: todo
+    with:
+      impl: finance.receipts-db

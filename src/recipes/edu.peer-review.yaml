@@ -1,0 +1,33 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (9 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: edu.peer-review
+summary: Assign each submission in a Drime folder to K other authors (seeded
+  shuffle) and write assignments.csv
+examples:
+  - drime edu peer-review 'Courses/CS101/Essays' --reviewers 3 --seed spring26
+effects: write
+needs:
+  - api
+args:
+  folder:
+    type: string
+    desc: Drime folder with one file per author (author = file name without
+      extension)
+options:
+  reviewers:
+    type: number
+    min: 1
+    max: 9007199254740991
+    default: 2
+    desc: Reviews per author
+  seed:
+    type: string
+    default: drime
+    desc: Seed; same seed gives the same assignment
+  dryRun:
+    type: boolean
+    default: false
+steps:
+  - op: todo
+    with:
+      impl: edu.peer-review

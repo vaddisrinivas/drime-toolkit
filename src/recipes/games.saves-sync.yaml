@@ -1,0 +1,45 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (48 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: games.saves-sync
+summary: "Sync a game save folder (RetroArch, Steam userdata or any path) with
+  Drime: push, pull or status; newest wins"
+examples:
+  - drime games saves-sync push --preset retroarch --dest GameSaves/retroarch
+  - drime games saves-sync pull --path ~/saves --overwrite
+effects: write
+needs:
+  - api
+  - fs
+args:
+  op:
+    type: enum
+    values:
+      - status
+      - push
+      - pull
+    desc: status | push | pull
+options:
+  preset:
+    type: string
+    desc: retroarch | retroarch-states | steam
+    optional: true
+  path:
+    type: string
+    desc: Local save folder (overrides preset)
+    optional: true
+  dest:
+    type: string
+    default: GameSaves
+    desc: Drime folder
+  overwrite:
+    type: boolean
+    default: false
+    desc: "pull: replace local files that differ and are older than Drime's"
+  dryRun:
+    type: boolean
+    default: false
+    desc: Plan only
+steps:
+  - op: todo
+    with:
+      impl: games.saves-sync

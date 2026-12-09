@@ -1,0 +1,34 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (27 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: storage.du
+summary: Disk usage per folder, with an optional standalone HTML treemap
+examples:
+  - drime storage du
+  - drime storage du Photos --depth 2
+  - drime storage du --html usage.html
+effects: read
+needs:
+  - api
+  - fs
+args:
+  folder:
+    type: string
+    desc: "Folder id or path (default: whole drive)"
+    optional: true
+options:
+  html:
+    type: string
+    desc: Write an interactive treemap to this .html file
+    optional: true
+  depth:
+    type: number
+    default: 1
+    desc: Folder depth to list in the result
+  top:
+    type: number
+    default: 25
+    desc: Max folders listed
+steps:
+  - op: todo
+    with:
+      impl: storage.du

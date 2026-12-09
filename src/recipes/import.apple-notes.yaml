@@ -1,0 +1,38 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (4 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: import.apple-notes
+summary: Import an Apple Notes export (folder of HTML / Markdown / text notes)
+  into Drime Pages, folders as parent pages
+examples:
+  - drime import apple-notes ~/Desktop/Notes-Export --dry-run
+  - drime import apple-notes ~/Desktop/Notes-Export --parent <pageId>
+effects: write
+needs:
+  - api
+  - fs
+args:
+  path:
+    type: string
+    desc: Exported notes folder (or one .html file)
+options:
+  dryRun:
+    type: boolean
+    default: false
+    desc: Parse and show the page plan; create nothing
+  parent:
+    type: string
+    desc: Create the import under this Drime Page id
+    optional: true
+  title:
+    type: string
+    desc: Title of the import's root page
+    optional: true
+  folder:
+    type: number
+    desc: "Drive folder id for uploaded media (default: a 'Drime Kit imports'
+      folder)"
+    optional: true
+steps:
+  - op: todo
+    with:
+      impl: import.apple-notes

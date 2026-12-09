@@ -1,0 +1,32 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (27 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: link.audit
+summary: Find share links with no password or no expiry; --apply gives
+  open-ended links an expiry
+examples:
+  - drime link audit
+  - drime link audit --apply --expires 14d
+effects: write
+needs:
+  - api
+options:
+  folder:
+    type: string
+    desc: "Drive folder path or id to scan (default: whole drive)"
+    optional: true
+  expires:
+    type: string
+    default: 30d
+    desc: Expiry to set with --apply (duration or ISO time)
+  apply:
+    type: boolean
+    default: false
+    desc: "Set the expiry on links that have none (default: dry run)"
+  all:
+    type: boolean
+    default: false
+    desc: List every link, not only risky ones
+steps:
+  - op: todo
+    with:
+      impl: link.audit

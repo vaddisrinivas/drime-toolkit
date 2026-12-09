@@ -1,0 +1,49 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (31 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: docs.book
+summary: Turn a Drime Page and its sub-pages into an EPUB (or PDF) book with
+  pandoc and upload it with a share link
+examples:
+  - drime docs book <pageId> --format epub --author 'Me'
+effects: write
+needs:
+  - api
+  - fs
+  - process
+args:
+  root:
+    type: string
+    desc: Drime Page id of the book's first page (its sub-pages become chapters)
+options:
+  format:
+    type: enum
+    values:
+      - epub
+      - pdf
+      - docx
+    default: epub
+    desc: Output format (pdf needs a LaTeX/wkhtmltopdf engine)
+  title:
+    type: string
+    optional: true
+  author:
+    type: string
+    optional: true
+  out:
+    type: string
+    desc: Also keep a local copy at this path
+    optional: true
+  dest:
+    type: string
+    default: Books
+    desc: Drive folder for the result
+  expires:
+    type: string
+    default: 30d
+  noUpload:
+    type: boolean
+    default: false
+steps:
+  - op: todo
+    with:
+      impl: docs.book

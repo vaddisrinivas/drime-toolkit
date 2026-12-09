@@ -1,0 +1,15 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (26 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: notion.doctor
+summary: Check the Drime and Notion tokens and connectivity for Notion work (no
+  secret is printed)
+examples:
+  - drime notion doctor
+effects: read
+needs:
+  - api
+  - net
+steps:
+  - op: todo
+    with:
+      impl: notion.doctor

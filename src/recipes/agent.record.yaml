@@ -1,0 +1,35 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (37 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: agent.record
+summary: Upload an agent run (transcript + artifacts) with manifest.json and
+  append it to the replay index
+examples:
+  - drime agent record --run ./runs/2026-12-07 --agent scout
+effects: write
+needs:
+  - api
+  - fs
+options:
+  run:
+    type: string
+    desc: Local run directory to upload
+  agent:
+    type: string
+    default: default
+    desc: Agent name
+  root:
+    type: string
+    default: agents
+    desc: Drive folder holding agent workspaces
+  id:
+    type: string
+    desc: "Run id (default: <dirname>-<timestamp>)"
+    optional: true
+  label:
+    type: string
+    desc: Free-text label stored in the manifest
+    optional: true
+steps:
+  - op: todo
+    with:
+      impl: agent.record

@@ -1,0 +1,50 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (20 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: life.legacy-pack
+summary: Build a digital legacy folder (INDEX.md + checklist), optionally with
+  expiring share links, and arm the dead-man switch to release it
+examples:
+  - drime life legacy-pack 'Finance,Documents/Legal' --links --arm
+effects: write
+needs:
+  - api
+  - net
+  - always-on
+args:
+  sections:
+    type: string
+    desc: Comma-separated Drime folders to include in the index, e.g.
+      'Finance,Documents/Legal,Photos'
+options:
+  dest:
+    type: string
+    default: Legacy
+    desc: Drime folder for the pack
+  links:
+    type: boolean
+    default: false
+    desc: Create share links for each section and list them in INDEX.md
+  expires:
+    type: string
+    default: 365d
+    desc: Share link expiry
+  arm:
+    type: boolean
+    default: false
+    desc: Check in on the dead-man switch (jobs deadman) now
+  switchName:
+    type: string
+    default: legacy
+    desc: Dead-man switch name
+  switchRoot:
+    type: string
+    default: deadman
+    desc: Drive folder for dead-man switch state
+  days:
+    type: number
+    default: 30
+    desc: Silent days before release (printed in the schedule hint)
+steps:
+  - op: todo
+    with:
+      impl: life.legacy-pack

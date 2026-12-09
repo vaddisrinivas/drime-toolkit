@@ -1,0 +1,49 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (36 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: devflow.crash-intake
+summary: Collect crash dumps / core files from a folder into Drime by app and
+  day, de-duplicated by content hash, with an index
+examples:
+  - drime devflow crash-intake /var/crash --app myservice --app-version 2.3.1
+effects: write
+needs:
+  - api
+  - fs
+  - always-on
+args:
+  dir:
+    type: string
+    desc: Local folder where dumps land (e.g. /var/crash,
+      ~/Library/Logs/DiagnosticReports)
+options:
+  app:
+    type: string
+    default: app
+    desc: App name for the Drive path
+  appVersion:
+    type: string
+    desc: App version recorded in the index
+    optional: true
+  pattern:
+    type: string
+    default: core,core.*,*.dmp,*.mdmp,*.crash,*.ips,hs_err_pid*.log,*.core
+    desc: Comma-separated filename globs
+  root:
+    type: string
+    default: Crashes
+    desc: Drive root folder
+  maxMb:
+    type: number
+    default: 500
+    desc: Skip dumps larger than this
+  link:
+    type: boolean
+    default: false
+    desc: Create share links for new dumps
+  dryRun:
+    type: boolean
+    default: false
+steps:
+  - op: todo
+    with:
+      impl: devflow.crash-intake

@@ -1,0 +1,37 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (14 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: office.invite-attach
+summary: Add a Drime share link as an ATTACH property to a calendar invite
+  (.ics), optionally PUT it to a CalDAV calendar
+examples:
+  - drime office invite-attach Docs/agenda.pdf meeting.ics
+effects: write
+needs:
+  - api
+  - fs
+  - net
+args:
+  file:
+    type: string
+    desc: Drime file to attach (path or id)
+  ics:
+    type: string
+    desc: Local .ics file with one VEVENT
+options:
+  expires:
+    type: string
+    default: 30d
+  out:
+    type: string
+    desc: "Write the new .ics here (default: <ics>.attached.ics)"
+    optional: true
+  caldav:
+    type: string
+    desc: "CalDAV event URL to PUT the result to (env CALDAV_USER / CALDAV_PASSWORD
+      for Basic auth). Servers may email attendees on update: leave unset to
+      only write the file."
+    optional: true
+steps:
+  - op: todo
+    with:
+      impl: office.invite-attach

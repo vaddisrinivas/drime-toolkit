@@ -1,0 +1,31 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (18 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: life.tax-folders
+summary: Create Taxes/<year>/ with a standard folder set, and optionally sort an
+  inbox folder into it by filename
+examples:
+  - drime life tax-folders 2026 --inbox Inbox/Taxes --apply
+effects: write
+needs:
+  - api
+args:
+  year:
+    type: string
+    desc: Tax year, e.g. 2026
+options:
+  root:
+    type: string
+    default: Taxes
+    desc: Drime root folder
+  inbox:
+    type: string
+    desc: Drime folder of loose documents to sort
+    optional: true
+  apply:
+    type: boolean
+    default: false
+    desc: "Actually move inbox files (default: plan only)"
+steps:
+  - op: todo
+    with:
+      impl: life.tax-folders

@@ -1,0 +1,63 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (23 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: import.bluesky
+summary: Archive a Bluesky account (public API) into Drime Pages by month and/or
+  JSON; on a schedule only new posts are added
+examples:
+  - drime import bluesky alice.bsky.social --dry-run
+  - drime import bluesky alice.bsky.social --no-pages --json-out bsky.json
+effects: write
+needs:
+  - api
+  - net
+  - fs
+args:
+  handle:
+    type: string
+    desc: Bluesky handle, e.g. alice.bsky.social
+options:
+  dryRun:
+    type: boolean
+    default: false
+    desc: Parse and show the page plan; create nothing
+  parent:
+    type: string
+    desc: Create the import under this Drime Page id
+    optional: true
+  title:
+    type: string
+    desc: Title of the import's root page
+    optional: true
+  folder:
+    type: number
+    desc: "Drive folder id for uploaded media (default: a 'Drime Kit imports'
+      folder)"
+    optional: true
+  jsonOut:
+    type: string
+    desc: Also write the normalized posts to this local JSON file
+    optional: true
+  pages:
+    type: boolean
+    default: true
+    desc: Create Drime Pages (use --no-pages with --json-out for a JSON-only archive)
+  replies:
+    type: boolean
+    default: false
+    desc: Include replies
+  reposts:
+    type: boolean
+    default: false
+    desc: Include boosts / reposts
+  limit:
+    type: number
+    default: 1000
+    desc: Max posts to fetch
+  since:
+    type: string
+    desc: "Only posts on/after this date (default on schedule: since last run)"
+    optional: true
+steps:
+  - op: todo
+    with:
+      impl: import.bluesky

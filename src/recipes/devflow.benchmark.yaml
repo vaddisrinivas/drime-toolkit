@@ -1,0 +1,57 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (21 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: devflow.benchmark
+summary: Append benchmark results to a Drime history file and report the trend
+  vs the median of recent runs (regression check)
+examples:
+  - drime devflow benchmark bench.json --suite api --commit $GITHUB_SHA
+    --fail-on-regression
+effects: write
+needs:
+  - api
+  - fs
+args:
+  file:
+    type: string
+    desc: Benchmark JSON file
+options:
+  suite:
+    type: string
+    default: default
+    desc: Suite name (one history per suite)
+  commit:
+    type: string
+    desc: Commit sha or label
+    optional: true
+  root:
+    type: string
+    default: Benchmarks
+    desc: Drive root folder
+  biggerIsBetter:
+    type: boolean
+    default: false
+    desc: Higher values are improvements (throughput); default lower is better (time)
+  threshold:
+    type: number
+    default: 10
+    desc: Percent change vs recent median that counts as a regression
+  window:
+    type: number
+    min: -9007199254740991
+    max: 9007199254740991
+    default: 10
+    desc: Prior runs used for the median
+  failOnRegression:
+    type: boolean
+    default: false
+    desc: Throw when any metric regresses
+  keep:
+    type: number
+    min: -9007199254740991
+    max: 9007199254740991
+    default: 500
+    desc: Runs to keep
+steps:
+  - op: todo
+    with:
+      impl: devflow.benchmark

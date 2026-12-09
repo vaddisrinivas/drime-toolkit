@@ -1,0 +1,37 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (24 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: host.tailscale-share
+summary: Mirror a Drime folder locally and print the tailscale serve/funnel
+  commands for private sharing
+examples:
+  - drime host tailscale-share 'Shared/Photos' /srv/drime-photos
+effects: write
+needs:
+  - api
+  - fs
+args:
+  folder:
+    type: string
+    desc: Drime folder path or id
+  dir:
+    type: string
+    desc: Local directory to mirror into (created)
+options:
+  port:
+    type: number
+    min: -9007199254740991
+    max: 9007199254740991
+    default: 8443
+    desc: HTTPS port for tailscale serve
+  funnel:
+    type: boolean
+    default: false
+    desc: Print funnel (public internet) commands instead of serve (tailnet only)
+  dryRun:
+    type: boolean
+    default: false
+    desc: List what would be copied, write nothing
+steps:
+  - op: todo
+    with:
+      impl: host.tailscale-share

@@ -1,0 +1,50 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (40 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: agent.dataset
+summary: "Eval/dataset store: push/pull/list dataset files versioned by content
+  hash (sha256)"
+examples:
+  - drime agent dataset push evals ./evals.jsonl
+  - drime agent dataset pull evals ./evals.jsonl --version 2
+  - drime agent dataset list evals
+effects: write
+needs:
+  - api
+  - fs
+args:
+  op:
+    type: enum
+    values:
+      - push
+      - pull
+      - list
+    desc: Operation
+  name:
+    type: string
+    desc: "Dataset name (list: omit to list datasets)"
+    optional: true
+  file:
+    type: string
+    desc: "push: local file; pull: output path (default ./<file>)"
+    optional: true
+options:
+  root:
+    type: string
+    default: datasets
+    desc: Drive folder holding datasets
+  version:
+    type: string
+    desc: "pull: version number or sha256 prefix (default latest)"
+    optional: true
+  note:
+    type: string
+    desc: "push: note stored with the version"
+    optional: true
+  force:
+    type: boolean
+    default: false
+    desc: "pull: overwrite an existing local file"
+steps:
+  - op: todo
+    with:
+      impl: agent.dataset

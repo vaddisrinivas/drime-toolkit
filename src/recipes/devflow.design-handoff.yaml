@@ -1,0 +1,42 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (26 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: devflow.design-handoff
+summary: "Package design exports (PNG/SVG/PDF/specs) into a versioned Drime
+  bundle: files, manifest.json with checksums, README index and a zip link"
+examples:
+  - drime devflow design-handoff ./export --name checkout-redesign
+    --bundle-version v3
+effects: write
+needs:
+  - api
+  - fs
+args:
+  dir:
+    type: string
+    desc: Folder of exported assets
+options:
+  name:
+    type: string
+    desc: Bundle name, e.g. checkout-redesign
+  bundleVersion:
+    type: string
+    default: v1
+    desc: Bundle version label
+  root:
+    type: string
+    default: Design Handoff
+    desc: Drive root folder
+  expires:
+    type: string
+    default: 30d
+  notes:
+    type: string
+    optional: true
+  folderLink:
+    type: boolean
+    default: true
+    desc: Also create a share link for the bundle folder
+steps:
+  - op: todo
+    with:
+      impl: devflow.design-handoff

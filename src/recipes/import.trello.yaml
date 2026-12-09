@@ -1,0 +1,41 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (6 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: import.trello
+summary: Import a Trello board (JSON export) into a Drime Pages database with a
+  board view by list, checklists as to-dos
+examples:
+  - drime import trello board.json --dry-run
+effects: write
+needs:
+  - api
+  - fs
+args:
+  path:
+    type: string
+    desc: Trello board JSON export
+options:
+  dryRun:
+    type: boolean
+    default: false
+    desc: Parse and show the page plan; create nothing
+  parent:
+    type: string
+    desc: Create the import under this Drime Page id
+    optional: true
+  title:
+    type: string
+    desc: Title of the import's root page
+    optional: true
+  folder:
+    type: number
+    desc: "Drive folder id for uploaded media (default: a 'Drime Kit imports'
+      folder)"
+    optional: true
+  archived:
+    type: boolean
+    default: false
+    desc: Include archived cards and lists
+steps:
+  - op: todo
+    with:
+      impl: import.trello

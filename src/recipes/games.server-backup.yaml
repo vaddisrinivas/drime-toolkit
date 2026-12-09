@@ -1,0 +1,44 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (15 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: games.server-backup
+summary: Back up a dedicated game server's saves (Valheim, Factorio, Palworld
+  presets or any path) to Drime
+examples:
+  - drime games server-backup valheim
+  - drime games server-backup palworld --server-dir /srv/palworld
+effects: write
+needs:
+  - api
+  - fs
+  - process
+args:
+  preset:
+    type: string
+    desc: valheim | factorio | palworld | custom (with --path)
+options:
+  path:
+    type: string
+    desc: Override the save folder
+    optional: true
+  serverDir:
+    type: string
+    desc: Server install dir (Palworld preset)
+    optional: true
+  dest:
+    type: string
+    desc: Drime folder (default Backups/<preset>)
+    optional: true
+  keep:
+    type: number
+    min: 1
+    max: 9007199254740991
+    default: 14
+    desc: Snapshots to keep
+  dryRun:
+    type: boolean
+    default: false
+    desc: Show what would happen
+steps:
+  - op: todo
+    with:
+      impl: games.server-backup

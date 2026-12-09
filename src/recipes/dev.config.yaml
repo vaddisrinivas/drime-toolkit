@@ -1,0 +1,59 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (31 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: dev.config
+summary: "Remote config / feature flags: versioned JSON in Drime with get, set,
+  history and rollback"
+examples:
+  - drime dev config set flags.newCheckout true --app web
+  - drime dev config get --app web
+  - drime dev config rollback --app web
+effects: destructive
+needs:
+  - api
+args:
+  op:
+    type: enum
+    values:
+      - get
+      - set
+      - rollback
+      - history
+    default: get
+    desc: Operation
+  key:
+    type: string
+    desc: Dotted key (get/set), e.g. flags.newCheckout
+    optional: true
+  value:
+    type: string
+    desc: "set: value (parsed as JSON when possible)"
+    optional: true
+options:
+  app:
+    type: string
+    default: default
+    desc: Config name
+  root:
+    type: string
+    default: config
+    desc: Drive folder for configs
+  json:
+    type: string
+    desc: "set: replace the whole config with this JSON"
+    optional: true
+  to:
+    type: number
+    desc: "rollback: target version (default previous)"
+    optional: true
+  note:
+    type: string
+    desc: "set/rollback: change note"
+    optional: true
+  share:
+    type: boolean
+    default: false
+    desc: Return a share link for the current version's file
+steps:
+  - op: todo
+    with:
+      impl: dev.config

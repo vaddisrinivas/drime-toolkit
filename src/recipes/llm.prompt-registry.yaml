@@ -1,0 +1,55 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (72 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: llm.prompt-registry
+summary: "Versioned prompt registry in Drime: push prompts (auto v0001,
+  v0002...), get, list, diff, and attach eval results"
+examples:
+  - drime llm prompt-registry push summarize --file prompt.md -m 'tighter'
+  - drime llm prompt-registry eval summarize --version 2 --file results.json
+effects: write
+needs:
+  - api
+  - fs
+args:
+  action:
+    type: enum
+    values:
+      - push
+      - get
+      - list
+      - diff
+      - eval
+    desc: push | get | list | diff | eval
+  name:
+    type: string
+    desc: Prompt name (omit for `list` to see all prompts)
+    optional: true
+options:
+  file:
+    type: string
+    desc: "push: local prompt file; eval: results JSON file"
+    optional: true
+  message:
+    type: string
+    desc: "push: commit-style message"
+    optional: true
+  version:
+    type: number
+    min: -9007199254740991
+    max: 9007199254740991
+    desc: "get/eval: version (default latest); diff: from"
+    optional: true
+  to:
+    type: number
+    min: -9007199254740991
+    max: 9007199254740991
+    desc: "diff: to version (default latest)"
+    optional: true
+  registry:
+    type: string
+    default: prompt-registry
+    desc: Drime folder
+steps:
+  - op: todo
+    with:
+      impl: llm.prompt-registry

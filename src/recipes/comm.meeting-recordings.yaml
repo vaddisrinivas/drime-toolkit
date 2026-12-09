@@ -1,0 +1,35 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (27 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: comm.meeting-recordings
+summary: Copy new Google Meet recordings (from Google Drive 'Meet Recordings')
+  or Microsoft Teams recordings (OneDrive) into Drime
+examples:
+  - GOOGLE_ACCESS_TOKEN=... drime comm meeting-recordings meet
+  - MS_GRAPH_TOKEN=... drime comm meeting-recordings teams
+effects: write
+needs:
+  - api
+  - net
+  - always-on
+args:
+  provider:
+    type: enum
+    values:
+      - meet
+      - teams
+options:
+  folder:
+    type: string
+    default: Recordings/Meetings
+  days:
+    type: number
+    min: -9007199254740991
+    max: 9007199254740991
+    default: 14
+  dryRun:
+    type: boolean
+    default: false
+steps:
+  - op: todo
+    with:
+      impl: comm.meeting-recordings

@@ -1,0 +1,57 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (68 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: llm.sandbox-snapshot
+summary: Snapshot an agent sandbox folder to Drime (tar.gz + manifest) and
+  restore it later to resume a run
+examples:
+  - drime llm sandbox-snapshot save ./work --name research-bot --note 'after
+    step 12'
+  - drime llm sandbox-snapshot restore ./work --name research-bot
+effects: write
+needs:
+  - api
+  - fs
+  - process
+args:
+  action:
+    type: enum
+    values:
+      - save
+      - restore
+      - list
+    desc: save | restore | list
+  dir:
+    type: string
+    default: .
+    desc: "Sandbox folder (save: source; restore: target)"
+options:
+  name:
+    type: string
+    default: agent
+    desc: Agent / run name (subfolder)
+  dest:
+    type: string
+    default: agent-sandboxes
+    desc: Drime folder
+  snapshot:
+    type: string
+    default: latest
+    desc: "restore: snapshot id (timestamp) or 'latest'"
+  note:
+    type: string
+    desc: "save: free-text note stored in the manifest"
+    optional: true
+  exclude:
+    type: string
+    default: node_modules,.venv,__pycache__
+    desc: "save: comma-separated names to leave out"
+  keep:
+    type: number
+    min: 0
+    max: 9007199254740991
+    default: 0
+    desc: "save: keep newest N snapshots (0 = all); older go to trash"
+steps:
+  - op: todo
+    with:
+      impl: llm.sandbox-snapshot

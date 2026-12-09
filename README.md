@@ -114,11 +114,24 @@ src/
 spec/drime.openapi.yaml   the official API the SDK types are generated from
 ```
 
-## Status
+## Status & maturity
 
-This seed ships the engine, the official SDK, and a demo recipe set that exercises every
-grammar feature end-to-end (all surfaces, capability routing, live + simulated ops). It is
-not affiliated with or endorsed by Drime.
+**166 features**, every one exposed on all four surfaces (enforced by the parity test).
+They come in two maturities, marked in each recipe file's header:
+
+- **live** (~10 demos) — real pipelines over implemented shared ops. Reads (`me`, `usage`,
+  `list`, `walk`) and writes (`upload`, `trash`, `fetch`) run against Drime's official API
+  when `DRIME_API_TOKEN` is set, and in a simulated mode otherwise.
+- **scaffold** (~156) — schema + metadata are migrated and the feature is fully exposed on
+  every surface, but its logic isn't ported to shared ops yet. Its single step is the `todo`
+  op, which **says so honestly** (`implemented: false`) rather than pretending to work.
+
+This is the thesis made literal: a feature is **config**; an implementation is a small amount
+of shared-op code that lands incrementally. Porting a scaffold means replacing its `todo` step
+with a pipeline over the shared ops — no new per-feature surface code, ever.
+
+Every feature here is built strictly on Drime's **official published API**; nothing depends on
+undocumented endpoints. Not affiliated with or endorsed by Drime.
 
 ## License
 

@@ -1,0 +1,34 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (12 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: biz.quote-pipeline
+summary: Quote PDF to a Drime Sign DRAFT plus a client invoice folder (never
+  sends the envelope)
+examples:
+  - drime biz quote-pipeline quote-0042.pdf --client Acme --email cfo@acme.com
+effects: write
+needs:
+  - api
+  - fs
+args:
+  quote:
+    type: string
+    desc: "Quote PDF: local path or Drive file id"
+options:
+  client:
+    type: string
+    desc: Client name (folder name)
+  email:
+    type: string
+    desc: Client signer email (stored on the draft only)
+  root:
+    type: string
+    default: Clients
+    desc: Drive folder holding client folders
+  title:
+    type: string
+    desc: Envelope name
+    optional: true
+steps:
+  - op: todo
+    with:
+      impl: biz.quote-pipeline

@@ -1,0 +1,28 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (8 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: proof.seal
+summary: "Sealed prediction: publish a salted sha256 commitment now (text stays
+  secret), reveal it later"
+examples:
+  - drime proof seal 'BTC closes 2027 above 100k' --label btc-2027
+  - drime proof reveal <commit> --text '...' --salt <salt>
+effects: write
+needs:
+  - api
+args:
+  text:
+    type: string
+    desc: Prediction text (kept secret until reveal)
+options:
+  root:
+    type: string
+    default: proofs
+    desc: Drive folder for proofs
+  label:
+    type: string
+    desc: Public label stored with the commitment
+    optional: true
+steps:
+  - op: todo
+    with:
+      impl: proof.seal

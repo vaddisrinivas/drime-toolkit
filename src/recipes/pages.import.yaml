@@ -1,0 +1,60 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (28 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: pages.import
+summary: Import Markdown, an Obsidian vault, Confluence, Google Docs, HTML or
+  Evernote files into Drime Pages (folders become page trees, links and images
+  kept)
+examples:
+  - drime pages import ~/Notes/vault --kind vault --dry-run
+  - drime pages import export.enex --dest 'Imports/Evernote'
+  - drime pages import space.zip --kind confluence
+effects: write
+needs:
+  - api
+  - fs
+  - net
+args:
+  path:
+    type: string
+    desc: A file, a folder, or a .zip
+options:
+  kind:
+    type: enum
+    values:
+      - markdown
+      - obsidian
+      - vault
+      - confluence
+      - gdoc
+      - html
+      - enex
+    desc: What the files are (markdown, obsidian, vault, confluence, gdoc, html,
+      enex); detected from the path when omitted
+    optional: true
+  to:
+    type: enum
+    values:
+      - drime
+      - notion
+    default: drime
+    desc: Where the pages go
+  parent:
+    type: string
+    desc: Parent Drime page id (or the Notion parent page id with --to notion)
+    optional: true
+  dest:
+    type: string
+    default: Drime Kit imports
+    desc: Drive folder (path) that uploaded images and attachments are stored in
+  asDatabase:
+    type: boolean
+    default: false
+    desc: Turn a folder of notes with shared front-matter keys into a database
+  dryRun:
+    type: boolean
+    default: false
+    desc: Parse and show the page plan; create nothing
+steps:
+  - op: todo
+    with:
+      impl: pages.import

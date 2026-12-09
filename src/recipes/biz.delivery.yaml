@@ -1,0 +1,38 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (23 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: biz.delivery
+summary: "Digital delivery: map a Lemon Squeezy/Gumroad sale to an expiring
+  Drime share link (emails nothing)"
+examples:
+  - drime biz delivery sale.json --provider gumroad --map products.json
+    --expires 3d
+effects: write
+needs:
+  - api
+  - fs
+args:
+  order:
+    type: string
+    desc: Path to the sale webhook JSON payload (use - for stdin)
+options:
+  provider:
+    type: enum
+    values:
+      - lemonsqueezy
+      - gumroad
+    desc: Which store sent the payload
+  map:
+    type: string
+    desc: JSON file mapping product/variant id or permalink -> Drime file path or id
+  expires:
+    type: string
+    default: 7d
+    desc: Link lifetime, e.g. 7d
+  password:
+    type: string
+    desc: Optional link password
+    optional: true
+steps:
+  - op: todo
+    with:
+      impl: biz.delivery

@@ -1,0 +1,35 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (54 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: guard.canary
+summary: Plant tracked decoy files and alert when anyone opens, moves or deletes them
+examples:
+  - drime guard canary plant --folder Finance/old
+  - drime guard canary check --folder Finance/old --to ntfy:drime-canary
+effects: write
+needs:
+  - api
+args:
+  action:
+    type: enum
+    values:
+      - plant
+      - check
+    desc: plant decoys, or check them
+options:
+  folder:
+    type: string
+    desc: "Drime folder path for the decoys (plant: created if missing; check:
+      canaries = tracked files in it)"
+    optional: true
+  names:
+    type: string
+    desc: "Comma-separated decoy file names (plant; default: 3 tempting names)"
+    optional: true
+  to:
+    type: string
+    desc: Webhook URL(s) to alert (default env DRIME_NOTIFY_URL)
+    optional: true
+steps:
+  - op: todo
+    with:
+      impl: guard.canary

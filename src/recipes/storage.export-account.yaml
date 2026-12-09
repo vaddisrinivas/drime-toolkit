@@ -1,0 +1,24 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (51 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: storage.export-account
+summary: "GDPR-style account export: manifest of all files, folders, trash,
+  shares, links, workspaces, notes and tracking as JSON + CSV"
+examples:
+  - drime storage export-account --out ./my-drime-export
+effects: write
+needs:
+  - api
+  - fs
+options:
+  out:
+    type: string
+    default: drime-export
+    desc: Output directory (created)
+  notes:
+    type: boolean
+    default: true
+    desc: Include note bodies
+steps:
+  - op: todo
+    with:
+      impl: storage.export-account

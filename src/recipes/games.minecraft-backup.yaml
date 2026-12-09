@@ -1,0 +1,51 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (23 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: games.minecraft-backup
+summary: Back up a Minecraft world (Java or Bedrock folder) to Drime; optional
+  RCON save-off/save-all around the copy
+examples:
+  - drime games minecraft-backup ~/server/world --rcon-host 127.0.0.1
+  - drime games minecraft-backup ~/bedrock/worlds/Bedrock\ level --keep 7
+effects: write
+needs:
+  - api
+  - fs
+  - process
+args:
+  world:
+    type: string
+    desc: "Local world folder (Java: has level.dat; Bedrock: worlds/<name> with db/)"
+options:
+  dest:
+    type: string
+    default: Backups/minecraft
+    desc: Drime folder path
+  keep:
+    type: number
+    min: 1
+    max: 9007199254740991
+    default: 14
+    desc: Snapshots to keep; older go to trash
+  prefix:
+    type: string
+    desc: "Snapshot name prefix (default: world folder name)"
+    optional: true
+  rconHost:
+    type: string
+    desc: "Java server RCON host: enables save-off + save-all flush (password in
+      MC_RCON_PASSWORD)"
+    optional: true
+  rconPort:
+    type: number
+    min: -9007199254740991
+    max: 9007199254740991
+    default: 25575
+    desc: RCON port
+  dryRun:
+    type: boolean
+    default: false
+    desc: Show what would happen
+steps:
+  - op: todo
+    with:
+      impl: games.minecraft-backup

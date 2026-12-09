@@ -1,0 +1,46 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (20 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: iot.drone-ingest
+summary: "Ingest drone footage from an SD card: group clips and photos into
+  flights by time gap, keep SRT telemetry, write a flight.json per flight"
+examples:
+  - drime iot drone-ingest /Volumes/DJI --drone mini-4-pro
+effects: write
+needs:
+  - api
+  - fs
+args:
+  dir:
+    type: string
+    desc: SD card or folder (DCIM/...)
+options:
+  drone:
+    type: string
+    default: drone
+    desc: Drone name / model
+  root:
+    type: string
+    default: Drone
+    desc: Drive root folder
+  ext:
+    type: string
+    default: mp4,mov,jpg,jpeg,dng,srt,lrf,gpx
+    desc: Extensions
+  skipProxies:
+    type: boolean
+    default: true
+    desc: Skip .lrf low-res proxy files
+  gapMin:
+    type: number
+    default: 30
+    desc: Minutes between files that start a new flight
+  minAgeSec:
+    type: number
+    default: 30
+  dryRun:
+    type: boolean
+    default: false
+steps:
+  - op: todo
+    with:
+      impl: iot.drone-ingest

@@ -1,0 +1,24 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (20 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: events.status
+summary: Check status.drime.cloud and notify when the service state or incidents change
+examples:
+  - drime events status
+  - drime events status --to ntfy:drime-status
+effects: write
+needs:
+  - net
+options:
+  to:
+    type: string
+    desc: Webhook URL(s) to notify on change (default env DRIME_NOTIFY_URL; none =
+      just report)
+    optional: true
+  url:
+    type: string
+    default: https://status.drime.cloud/index.json
+    desc: Status JSON endpoint
+steps:
+  - op: todo
+    with:
+      impl: events.status

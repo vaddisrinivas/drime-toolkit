@@ -1,0 +1,39 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (29 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: life.statement-file
+summary: File bank/card statements from an inbox folder into
+  Finance/Statements/<institution>/<year> by filename or PDF-text rules
+examples:
+  - drime life statement-file Inbox/Finance --rules rules.json --apply
+effects: write
+needs:
+  - api
+  - fs
+  - process
+args:
+  inbox:
+    type: string
+    desc: Drime folder with unsorted statements
+options:
+  rules:
+    type: string
+    desc: 'JSON file:
+      [{"name":"chase","text":"Chase","dest":"Finance/Statements/Chase/{year}"}]
+      (regexes, case-insensitive)'
+    optional: true
+  fallback:
+    type: string
+    default: Finance/Statements/Unsorted/{year}
+    desc: Destination when no rule matches
+  pdfText:
+    type: boolean
+    default: true
+    desc: Use pdftotext (if installed) to match `text` rules
+  apply:
+    type: boolean
+    default: false
+    desc: "Move files (default: show plan)"
+steps:
+  - op: todo
+    with:
+      impl: life.statement-file

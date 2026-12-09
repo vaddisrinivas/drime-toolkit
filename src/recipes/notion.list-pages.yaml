@@ -1,0 +1,24 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (4 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: notion.list-pages
+summary: List the pages visible to your Notion integration, or your Drime Pages
+  (id and title)
+examples:
+  - drime notion list-pages
+  - drime notion list-pages --from notion
+effects: read
+needs:
+  - api
+  - net
+options:
+  from:
+    type: enum
+    values:
+      - notion
+      - drime
+    default: drime
+    desc: Which side to list ('notion' needs NOTION_TOKEN)
+steps:
+  - op: todo
+    with:
+      impl: notion.list-pages

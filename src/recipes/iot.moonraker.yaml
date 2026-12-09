@@ -1,0 +1,49 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (35 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: iot.moonraker
+summary: Archive Klipper/Moonraker timelapse videos, G-code files and print
+  history to Drime (polls the Moonraker API)
+examples:
+  - drime iot moonraker http://printer.local:7125 --printer voron
+effects: write
+needs:
+  - api
+  - net
+  - always-on
+args:
+  url:
+    type: string
+    desc: "Moonraker URL, e.g. http://printer.local:7125 (default: MOONRAKER_URL)"
+    optional: true
+options:
+  printer:
+    type: string
+    default: printer
+    desc: Printer name for the Drive path
+  roots:
+    type: string
+    default: timelapse,gcodes
+    desc: Moonraker file roots to archive
+  ext:
+    type: string
+    default: mp4,gcode,jpg,json
+    desc: Extensions to archive
+  root:
+    type: string
+    default: 3D Printing
+    desc: Drive root folder
+  minAgeSec:
+    type: number
+    default: 60
+    desc: Skip files modified in the last N seconds
+  history:
+    type: boolean
+    default: true
+    desc: Save the print job history as history.json
+  dryRun:
+    type: boolean
+    default: false
+steps:
+  - op: todo
+    with:
+      impl: iot.moonraker

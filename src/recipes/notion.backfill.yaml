@@ -1,0 +1,44 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (23 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: notion.backfill
+summary: Add missing row page bodies to an existing Drime database, matching
+  rows by title, from a Notion database
+examples:
+  - drime notion backfill <drime-db> --url https://team.notion.site/DB-abc
+    --dry-run
+  - drime notion backfill <drime-db> --from notion --database <notion-db-id>
+effects: write
+needs:
+  - api
+  - net
+args:
+  db:
+    type: string
+    desc: Drime database id, or a dpages/db URL
+options:
+  url:
+    type: string
+    desc: Published Notion database page URL (no token)
+    optional: true
+  from:
+    type: enum
+    values:
+      - notion
+    desc: Read with the official API (needs NOTION_TOKEN); pair with --database
+    optional: true
+  database:
+    type: string
+    desc: Notion database id (with --from notion)
+    optional: true
+  force:
+    type: boolean
+    default: false
+    desc: Overwrite rows that already have a body
+  dryRun:
+    type: boolean
+    default: false
+    desc: Show what would be written; write nothing
+steps:
+  - op: todo
+    with:
+      impl: notion.backfill

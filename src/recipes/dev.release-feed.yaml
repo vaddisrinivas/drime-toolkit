@@ -1,0 +1,35 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (26 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: dev.release-feed
+summary: "App update server: build Tauri updater JSON, Sparkle appcast.xml and
+  latest.json from release files in a Drime folder (share links)"
+examples:
+  - drime dev release-feed releases/myapp/1.2.0 --apply
+effects: write
+needs:
+  - api
+args:
+  folder:
+    type: string
+    desc: Drive path of the release folder, e.g. releases/myapp/1.2.0
+options:
+  version:
+    type: string
+    desc: "Version (default: parsed from file names)"
+    optional: true
+  notes:
+    type: string
+    default: ""
+    desc: Release notes
+  title:
+    type: string
+    default: Updates
+    desc: Appcast channel title
+  apply:
+    type: boolean
+    default: false
+    desc: Create share links and upload the feeds (default dry run)
+steps:
+  - op: todo
+    with:
+      impl: dev.release-feed

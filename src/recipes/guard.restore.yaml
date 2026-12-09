@@ -1,0 +1,31 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (20 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: guard.restore
+summary: Bulk-restore everything trashed since a point in time, and list version
+  history of files changed since then
+examples:
+  - drime guard restore --since 2h
+  - drime guard restore --since 2026-12-07T09:00:00Z --folder Projects --apply
+effects: write
+needs:
+  - api
+options:
+  since:
+    type: string
+    desc: ISO time or duration ago (e.g. 2h, 1d, 2026-12-01T10:00:00Z)
+  folder:
+    type: string
+    desc: Only entries that lived under this folder id or path
+    optional: true
+  versions:
+    type: boolean
+    default: false
+    desc: Also list stored versions (/file-backup) of files modified since then
+  apply:
+    type: boolean
+    default: false
+    desc: "Restore from trash (default: dry run)"
+steps:
+  - op: todo
+    with:
+      impl: guard.restore

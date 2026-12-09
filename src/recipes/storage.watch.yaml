@@ -1,0 +1,36 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (20 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: storage.watch
+summary: "Stale-backup watchdog: alert when nothing in a folder is newer than --max-age"
+examples:
+  - drime storage watch Backups/laptop --max-age 2d --to ntfy:my-backups
+effects: write
+needs:
+  - api
+  - net
+args:
+  folder:
+    type: string
+    desc: Backup folder id or path
+options:
+  maxAge:
+    type: string
+    default: 1d
+    desc: Alert if the newest file is older than this (30m, 12h, 2d, 1w)
+  to:
+    type: string
+    desc: "Webhook URL(s) to alert: ntfy/Discord/Slack/JSON (default env
+      DRIME_NOTIFY_URL)"
+    optional: true
+  pattern:
+    type: string
+    desc: Only consider file names matching this regex
+    optional: true
+  fail:
+    type: boolean
+    default: false
+    desc: Exit non-zero when stale (for CI / cron)
+steps:
+  - op: todo
+    with:
+      impl: storage.watch

@@ -1,0 +1,31 @@
+# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (19 lines) not yet ported to shared ops.
+# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+id: biz.expense-report
+summary: Build an expense report CSV (by vendor and month) from receipt file
+  names in a Drime folder
+examples:
+  - drime biz expense-report Receipts/2026 --month 2026-03
+effects: write
+needs:
+  - api
+args:
+  folder:
+    type: string
+    desc: Drime folder with receipts named DATE_VENDOR_AMOUNT.ext
+options:
+  month:
+    type: string
+    desc: Only this month, YYYY-MM
+    optional: true
+  out:
+    type: string
+    default: expense-report.csv
+    desc: Report file name, uploaded next to the receipts
+  dryRun:
+    type: boolean
+    default: false
+    desc: Return the report without uploading
+steps:
+  - op: todo
+    with:
+      impl: biz.expense-report
