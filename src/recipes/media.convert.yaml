@@ -1,0 +1,26 @@
+# A feature, written once as config. Compiled into the registry; every surface
+# (CLI/MCP/UI/extension) projects it automatically.
+id: media.convert
+summary: Convert audio/video to another format
+examples:
+  - drime media convert sample --to gif
+effects: write
+needs: [media]
+providers: [native:ffmpeg, wasm:ffmpeg, bridge]
+args:
+  input:
+    type: string
+    desc: file id/path, or 'sample'
+options:
+  to:
+    type: enum
+    values: [mp4, gif, webm, mp3]
+    default: gif
+    desc: target format
+  crf:
+    type: number
+    min: 0
+    max: 51
+    default: 23
+    desc: quality (lower = better; ignored for gif/mp3)
+steps: [fetch, ffmpeg, upload]

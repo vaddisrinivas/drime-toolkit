@@ -1,0 +1,7 @@
+# hand-converted: run() was a single API call + print -> one op, zero logic.
+id: account.whoami
+summary: Show the signed-in user
+effects: read
+needs: [api]
+steps:
+  - op: me

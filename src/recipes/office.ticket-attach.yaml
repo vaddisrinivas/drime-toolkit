@@ -1,0 +1,41 @@
+# The branching 14% case, part 2: the PROVIDER SWITCH.
+# run() did: share the file; if (dryRun) return; then if provider===todoist {...}
+# else if ===linear {...} else {jira}. That if/else-if chain is string-equality
+# `when` branches — the classic switch, expressed as config.
+id: office.ticket-attach
+summary: Attach a share link to a ticket in todoist / linear / jira
+effects: write
+needs: [api, net]
+args:
+  provider: { type: enum, values: [todoist, linear, jira] }
+  file: { type: string }
+  ticket: { type: string }
+options:
+  dryRun: { type: boolean, default: false }
+  note: { type: string, optional: true }
+steps:
+  - custom: sharelink
+    as: share
+  - when: "input.dryRun == true"
+    do:
+      - op: set
+        with: { dryRun: true, provider: "{{input.provider}}", url: "{{vars.share.location}}" }
+      - stop: true
+  - when: "input.provider == 'todoist'"
+    do:
+      - op: notify
+        with: { targets: todoist, msg: "comment on {{input.ticket}}: {{vars.share.location}}" }
+      - op: set
+        with: { provider: todoist, url: "{{vars.share.location}}" }
+  - when: "input.provider == 'linear'"
+    do:
+      - op: notify
+        with: { targets: linear, msg: "attachmentCreate {{input.ticket}}: {{vars.share.location}}" }
+      - op: set
+        with: { provider: linear, url: "{{vars.share.location}}" }
+  - when: "input.provider == 'jira'"
+    do:
+      - op: notify
+        with: { targets: jira, msg: "remotelink {{input.ticket}}: {{vars.share.location}}" }
+      - op: set
+        with: { provider: jira, url: "{{vars.share.location}}" }

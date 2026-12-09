@@ -1,0 +1,6 @@
+id: admin.usage
+summary: Show workspace storage usage
+effects: read
+needs: [api]
+steps:
+  - op: usage

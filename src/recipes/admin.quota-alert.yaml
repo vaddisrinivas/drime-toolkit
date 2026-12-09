@@ -1,0 +1,22 @@
+# The branching 14% case, part 3: a NUMERIC THRESHOLD.
+# Proves `when` handles number comparisons (> and <=), not just truthy/equality.
+# run() did: read usage; if (used > max) alert; else ok.
+id: admin.quota-alert
+summary: Alert when storage used exceeds a threshold
+effects: read
+needs: [api]
+options:
+  maxGb: { type: number, default: 500, min: 0, desc: alert above this many GB }
+  notify: { type: string, default: "ntfy", desc: where to send the alert }
+steps:
+  - op: usage
+    as: u
+  - when: "vars.u.entry.usedGB > input.maxGb"
+    do:
+      - op: notify
+        with: { targets: "{{input.notify}}", msg: "over quota: {{vars.u.entry.usedGB}}GB > {{input.maxGb}}GB" }
+      - op: set
+        with: { status: over, usedGB: "{{vars.u.entry.usedGB}}", maxGb: "{{input.maxGb}}" }
+      - stop: true
+  - op: set
+    with: { status: ok, usedGB: "{{vars.u.entry.usedGB}}", maxGb: "{{input.maxGb}}" }

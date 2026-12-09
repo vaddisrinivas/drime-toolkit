@@ -1,0 +1,31 @@
+# Exercises the richer field types: an array (emails) and a nested object (policy).
+id: share.create
+summary: Create a share link
+examples:
+  - drime share create report.pdf --emails a@x.com,b@x.com --expires 30d
+effects: write
+needs: [api]
+providers: [api]
+args:
+  path:
+    type: string
+    desc: file id/path to share
+options:
+  emails:
+    type: array
+    items: { type: string }
+    default: []
+    desc: notify these addresses (comma-separated on the CLI)
+  expires:
+    type: string
+    default: 7d
+    desc: link lifetime
+  policy:
+    type: object
+    optional: true
+    desc: access policy (JSON on the CLI/UI)
+    fields:
+      download: { type: boolean, default: true, desc: allow download }
+      password: { type: string, optional: true, desc: optional password }
+steps:
+  - custom: sharelink

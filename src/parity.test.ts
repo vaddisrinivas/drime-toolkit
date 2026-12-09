@@ -1,0 +1,188 @@
+// The guarantee is a TEST, not a promise: if any surface drops any feature, CI goes red.
+//   node --test proof/parity/parity.test.ts
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { registry, byId } from "./registry.ts";
+import { buildCli } from "./surfaces/cli.ts";
+import { buildMcp } from "./surfaces/mcp.ts";
+import { generateUi } from "./surfaces/ui.ts";
+import { generateExtension } from "./surfaces/extension.ts";
+import { resolveProvider, run } from "./kernel.ts";
+import { compileOne } from "./compile.ts";
+import type { OpCtx } from "./ops.ts";
+
+test("parity: every surface exposes every feature", async () => {
+  const cli = buildCli();
+  const mcp = buildMcp();
+  const ui = await generateUi(join(tmpdir(), "drime-ui-" + Date.now()));
+  const ext = await generateExtension(join(tmpdir(), "drime-ext-" + Date.now()));
+  for (const f of registry) {
+    assert.ok(cli.exposes(f.id), `CLI missing ${f.id}`);
+    assert.ok(mcp.exposes(f.id), `MCP missing ${f.id}`);
+    assert.ok(ui.ids.includes(f.id), `UI missing ${f.id}`);
+    assert.ok(ext.ids.includes(f.id), `extension missing ${f.id}`);
+  }
+});
+
+test("capability router: ffmpeg provider per host", () => {
+  const ctx = (bridge?: string): OpCtx => ({ host: "cli", log() {}, bridge });
+  assert.equal(resolveProvider("ffmpeg", "cli", ctx())?.name, "native:ffmpeg");
+  assert.equal(resolveProvider("ffmpeg", "daemon", ctx())?.name, "native:ffmpeg");
+  assert.equal(resolveProvider("ffmpeg", "browser", ctx())?.name, "wasm:ffmpeg");
+  assert.equal(resolveProvider("ffmpeg", "extension", ctx())?.name, "wasm:ffmpeg");
+  // an api-only op resolves everywhere:
+  assert.equal(resolveProvider("list", "browser", ctx())?.name, "api");
+});
+
+test("MCP annotations derive from effects", () => {
+  const mcp = buildMcp();
+  const conv = mcp.tools.find((t) => t.name === "media.convert")!;
+  const list = mcp.tools.find((t) => t.name === "storage.list")!;
+  assert.equal(conv.annotations.readOnlyHint, false);
+  assert.equal(conv.annotations.destructiveHint, false);
+  assert.equal(list.annotations.readOnlyHint, true);
+});
+
+test("same feature, different hosts, different providers — one definition", async () => {
+  const f = byId("media.convert")!;
+  const onCli = await run(f, { input: "sample", to: "gif" }, { host: "cli", confirm: () => true });
+  assert.equal(onCli.ok, true, onCli.error);
+  assert.equal(onCli.providersUsed.ffmpeg, "native:ffmpeg");
+  assert.ok(onCli.result.location, "cli run should produce a file location");
+
+  const onBrowser = await run(f, { input: "x", to: "gif" }, { host: "browser", confirm: () => true });
+  assert.equal(onBrowser.ok, true, onBrowser.error);
+  assert.equal(onBrowser.providersUsed.ffmpeg, "wasm:ffmpeg");
+  assert.equal(onBrowser.providersUsed.upload, "api");
+});
+
+test("compiler: array + object fields coerce from strings", () => {
+  const f = compileOne(
+    `id: share.x\nsummary: x\neffects: write\noptions:\n  emails: {type: array, items: {type: string}, default: []}\n  policy: {type: object, fields: {download: {type: boolean, default: true}, password: {type: string, optional: true}}, optional: true}\nsteps: [{custom: sharelink}]`,
+    "share.x.yaml",
+  );
+  const parsed = (f.options as any).safeParse({ emails: "a@x.com, b@x.com", policy: '{"download":false,"password":"hunter2"}' });
+  assert.equal(parsed.success, true, JSON.stringify(parsed.error?.issues));
+  assert.deepEqual(parsed.data.emails, ["a@x.com", "b@x.com"]);
+  assert.equal(parsed.data.policy.download, false);
+  assert.equal(parsed.data.policy.password, "hunter2");
+  // defaults fill when omitted
+  const d = (f.options as any).safeParse({});
+  assert.deepEqual(d.data.emails, []);
+});
+
+test("compiler: unknown custom step is rejected", () => {
+  assert.throws(
+    () => compileOne(`id: bad.x\nsummary: x\neffects: read\nsteps: [{custom: nope}]`, "bad.x.yaml"),
+    /custom step "nope" not found/,
+  );
+});
+
+test("custom step runs: media.thumbnail -> native:ffmpeg, real png", async () => {
+  const f = byId("media.thumbnail")!;
+  const r = await run(f, { input: "sample" }, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.thumbnail, "native:ffmpeg");
+  assert.equal(r.result.format, "png");
+});
+
+test("share.create: array/object flow through a real recipe (browser host)", async () => {
+  const f = byId("share.create")!;
+  const r = await run(
+    f,
+    { path: "report.pdf", emails: "a@x.com,b@x.com", policy: '{"download":true}' },
+    { host: "browser", confirm: () => true },
+  );
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.sharelink, "api");
+  assert.match(String(r.result.location), /^drime:\/\/share\//);
+});
+
+test("grammar: foreach + when + templated with (the 73% loop case)", async () => {
+  const y = [
+    "id: x.clean",
+    "summary: trash empty entries",
+    "effects: destructive",
+    "steps:",
+    "  - { op: walk, as: listing }",
+    "  - foreach: vars.listing.entries",
+    "    as: e",
+    "    do:",
+    "      - when: item.isEmpty",
+    "        do:",
+    '          - { op: trash, with: { id: "{{item.id}}", name: "{{item.name}}" } }',
+  ].join("\n");
+  const f = compileOne(y, "x.clean.yaml");
+  assert.deepEqual(f.run.ops, ["walk", "trash"]); // flattened across the loop
+  const r = await run(f, {}, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.walk, "api");
+  assert.equal(r.providersUsed.trash, "api"); // the when-branch inside foreach fired
+});
+
+test("grammar: when-false skips its branch", async () => {
+  const y = `id: x.noop\nsummary: x\neffects: read\nsteps:\n  - { op: usage, as: u }\n  - when: "vars.u.entry.nonexistent"\n    do:\n      - { op: trash, with: { id: 1 } }`;
+  const f = compileOne(y, "x.noop.yaml");
+  const r = await run(f, {}, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.trash, undefined); // branch skipped
+});
+
+test("grammar: comparison when + stop (the 14% branching case)", async () => {
+  // numeric >, string ==, and early-return stop — the three things branching recipes need
+  const y = [
+    "id: x.guard",
+    "summary: threshold + switch + dry-run",
+    "effects: read",
+    "options:",
+    "  dryRun: { type: boolean, default: false }",
+    "  mode: { type: string, default: a }",
+    "  n: { type: number, default: 10 }",
+    "steps:",
+    '  - when: "input.dryRun == true"',
+    "    do:",
+    "      - { op: set, with: { out: preview } }",
+    "      - stop: true",
+    '  - when: "input.n > 5"',
+    "    do:",
+    "      - { op: set, with: { big: true } }",
+    '  - when: "input.mode == \'a\'"',
+    "    do:",
+    "      - { op: set, with: { picked: a } }",
+    '  - when: "input.mode == \'b\'"',
+    "    do:",
+    "      - { op: set, with: { picked: b } }",
+  ].join("\n");
+  const f = compileOne(y, "x.guard.yaml");
+
+  // dryRun path short-circuits before any comparison branch runs
+  const dry = await run(f, { dryRun: true, n: 99, mode: "b" }, { host: "cli", confirm: () => true });
+  assert.equal(dry.ok, true, dry.error);
+  assert.equal(dry.result.out, "preview");
+  assert.equal(dry.result.big, undefined); // stop halted the pipeline
+  assert.equal(dry.result.picked, undefined);
+
+  // live path: numeric > fires, string == dispatches to exactly one branch
+  const live = await run(f, { dryRun: false, n: 7, mode: "b" }, { host: "cli", confirm: () => true });
+  assert.equal(live.result.out, undefined);
+  assert.equal(live.result.big, true); // 7 > 5
+  assert.equal(live.result.picked, "b"); // mode=='b', not 'a'
+
+  // threshold false: 3 > 5 is false
+  const small = await run(f, { n: 3, mode: "a" }, { host: "cli", confirm: () => true });
+  assert.equal(small.result.big, undefined);
+  assert.equal(small.result.picked, "a");
+});
+
+test("effects gate blocks when confirm denies (write only)", async () => {
+  const f = byId("media.convert")!;
+  const denied = await run(f, { input: "sample" }, { host: "cli", confirm: () => false });
+  assert.equal(denied.ok, false);
+  assert.match(denied.error!, /confirm/);
+  // read features are never gated:
+  const list = byId("storage.list")!;
+  const ok = await run(list, { folder: "/" }, { host: "cli", confirm: () => false });
+  assert.equal(ok.ok, true);
+});

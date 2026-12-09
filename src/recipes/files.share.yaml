@@ -1,0 +1,32 @@
+# The branching 14% case, part 1: the DRY-RUN GATE.
+# run() did: resolve entry; if (options.dryRun) return preview; else create+patch link.
+# That `if (dryRun) return` is a `when` comparison + `stop` — config, not code.
+id: files.share
+summary: Create or update a public share link for an entry
+effects: write
+needs: [api]
+args:
+  entry:
+    type: string
+    desc: path or numeric id to share
+options:
+  dryRun: { type: boolean, default: false, desc: preview without creating }
+  allowDownload: { type: boolean, optional: true }
+  password: { type: string, optional: true }
+  expires: { type: string, optional: true, desc: ISO expiry }
+steps:
+  - op: set                       # stand-in for resolvePath(entry)
+    with: { entryId: "{{input.entry}}" }
+  - when: "input.dryRun == true"  # the gate: short-circuit before any write
+    do:
+      - op: set
+        with:
+          dryRun: true
+          entryId: "{{input.entry}}"
+          allowDownload: "{{input.allowDownload}}"
+      - stop: true
+  - custom: sharelink             # real write path
+  - op: set
+    with:
+      linkUrl: "{{payload.location}}"
+      passwordProtected: "{{input.password}}"

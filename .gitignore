@@ -1,0 +1,8 @@
+node_modules
+dist/
+dist-ui/
+dist-ext/
+out/
+*.gen.*
+.env
+.DS_Store

@@ -1,0 +1,16 @@
+# Uses a `custom:` step — logic (frame extraction) that isn't a shared verb.
+id: media.thumbnail
+summary: Extract the first frame of a video as a PNG
+examples:
+  - drime media thumbnail sample
+effects: write
+needs: [media]
+providers: [native:ffmpeg, wasm:ffmpeg, bridge]
+args:
+  input:
+    type: string
+    desc: file id/path, or 'sample'
+steps:
+  - fetch
+  - custom: thumbnail
+  - upload

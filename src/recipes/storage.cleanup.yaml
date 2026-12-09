@@ -1,0 +1,32 @@
+# The 73% case: a LOOP recipe. run() walked a tree, branched on empty, trashed,
+# then notified. Here it's pure config: walk -> foreach -> when -> trash, then when -> notify.
+# No handwritten loop, no push arrays, no glue.
+id: storage.cleanup
+summary: Trash empty folders under a path, then notify a summary
+effects: destructive
+needs: [api]
+args:
+  folder:
+    type: string
+    default: "/"
+    desc: where to clean
+options:
+  notify:
+    type: string
+    optional: true
+    desc: notify target (ntfy/Slack/webhook)
+steps:
+  - op: walk
+    with: { folder: "{{input.folder}}" }
+    as: listing
+  - foreach: vars.listing.entries
+    as: e
+    do:
+      - when: item.isEmpty
+        do:
+          - op: trash
+            with: { id: "{{item.id}}", name: "{{item.name}}" }
+  - when: input.notify
+    do:
+      - op: notify
+        with: { targets: "{{input.notify}}", msg: "cleanup done under {{input.folder}}" }
