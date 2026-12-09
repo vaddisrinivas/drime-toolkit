@@ -1,7 +1,14 @@
+# GENERATED — do not edit by hand. Regenerated from the source API spec.
+# Documented API surface only.
 openapi: 3.0.0
 info:
-  description: 'Access token should be sent along with every request to Drime Cloud API in authorization header: `Authorization: Bearer <Token>` <br> Use a personal access token from your [Account Settings](https://app.drime.cloud/account-settings#developers) for your own account, or an [OAuth](https://docs.drime.cloud/oauth/overview) access token for an application other users connect to.'
-  version: '1.0.0'
+  description: "Access token should be sent along with every request to Drime
+    Cloud API in authorization header: `Authorization: Bearer <Token>` <br> Use
+    a personal access token from your [Account
+    Settings](https://app.drime.cloud/account-settings#developers) for your own
+    account, or an [OAuth](https://docs.drime.cloud/oauth/overview) access token
+    for an application other users connect to."
+  version: 1.0.0
   title: Drime Cloud API
   license:
     name: Proprietary
@@ -12,34 +19,37 @@ servers:
 security:
   - accessToken: []
 tags:
-  - name: Uploads
-    description: Upload files to Drime Cloud
-  - name: Multipart Uploads
-    description: S3 multipart upload endpoints for large files
-  - name: User & Workspaces
-    description: User information and workspace management
-  - name: Files and Folders
-    description: FileEntry refers to either a file or folder on Drime Cloud
-  - name: Sharing
-    description: Manage file entry collaborators
-  - name: Starring
-    description: Mark or unmark entries as starred
-  - name: Shareable Links
-    description: Manage shareable links for file or folder
-  - name: Vault
-    description: Encrypted storage operations
+  - name: Account
+    description: User, settings, notifications
+  - name: Backup
+    description: File backup, device backups, sync
+  - name: Drive
+    description: Files, folders, listing, trash, versions, storage
   - name: Notes
-    description: Manage user notes
+    description: Notes
+  - name: Shares
+    description: Shareable links and collaborators
+  - name: Tags
+    description: File entry tags
+  - name: Tracking
+    description: Send & Track views of shared files
+  - name: Uploads
+    description: Simple, multipart and S3 uploads
+  - name: Vault
+    description: Encrypted storage
+  - name: Workspaces
+    description: Workspaces, members, roles, audit log
 paths:
   /users/me:
     get:
       tags:
-        - User & Workspaces
+        - Account
       summary: Get logged-in user information
-      description: 'Returns the account the token belongs to. Every token can call it, whatever its permissions or scopes.'
+      description: Returns the account the token belongs to. Every token can call it,
+        whatever its permissions or scopes.
       operationId: getLoggedUser
       responses:
-        '200':
+        "200":
           description: Successfully retrieved user information
           content:
             application/json:
@@ -47,30 +57,30 @@ paths:
                 type: object
                 properties:
                   user:
-                    $ref: '#/components/schemas/User'
+                    $ref: "#/components/schemas/User"
                   status:
                     type: string
                     example: success
-        '401':
-          $ref: '#/components/responses/401-Response'
-
+        "401":
+          $ref: "#/components/responses/401-Response"
   /me/workspaces:
     get:
       tags:
-        - User & Workspaces
+        - Workspaces
       summary: Get user workspaces
       operationId: getUserWorkspaces
       parameters:
-        - $ref: '#/components/parameters/XSRFToken'
+        - $ref: "#/components/parameters/XSRFToken"
         - name: workspaceId
           in: query
           required: false
           schema:
             type: integer
             format: int64
-          description: Optional workspace context. When provided, the response may include a detailed permissions list for the current user in that workspace.
+          description: Optional workspace context. When provided, the response may include
+            a detailed permissions list for the current user in that workspace.
       responses:
-        '200':
+        "200":
           description: Successfully retrieved workspaces
           content:
             application/json:
@@ -80,7 +90,7 @@ paths:
                   workspaces:
                     type: array
                     items:
-                      $ref: '#/components/schemas/Workspace'
+                      $ref: "#/components/schemas/Workspace"
                   status:
                     type: string
                     example: success
@@ -96,14 +106,14 @@ paths:
                         name: test
                         avatar: https://www.gravatar.com/avatar/a6664736cf887bcf2073513516226495?s=&d=retro
                         owner_id: 15843
-                        created_at: '2025-12-18T18:39:07.000000Z'
-                        updated_at: '2025-12-18T18:39:07.000000Z'
+                        created_at: 2025-12-18T18:39:07.000000Z
+                        updated_at: 2025-12-18T18:39:07.000000Z
                         members_count: 1
                         currentUser:
                           role_name: Workspace Owner
                           email: user@example.com
                           workspace_id: 1873
-                          joined_at: '2025-12-18 18:39:07'
+                          joined_at: 2025-12-18 18:39:07
                           role_id: 3
                           is_owner: true
                           member_id: 2735
@@ -117,7 +127,7 @@ paths:
                           role_name: Workspace Owner
                           email: user@example.com
                           workspace_id: 1873
-                          joined_at: '2025-12-18 18:39:07'
+                          joined_at: 2025-12-18 18:39:07
                           role_id: 3
                           is_owner: true
                           member_id: 2735
@@ -130,21 +140,22 @@ paths:
                     status: success
                     seo: null
                 withPermissions:
-                  summary: Workspace list with per-workspace permissions (when workspaceId is provided)
+                  summary: Workspace list with per-workspace permissions (when workspaceId is
+                    provided)
                   value:
                     workspaces:
                       - id: 1874
                         name: test2
                         avatar: https://www.gravatar.com/avatar/a6664736cf887bcf2073513516226495?s=&d=retro
                         owner_id: 15843
-                        created_at: '2025-12-18T18:39:45.000000Z'
-                        updated_at: '2025-12-18T18:39:45.000000Z'
+                        created_at: 2025-12-18T18:39:45.000000Z
+                        updated_at: 2025-12-18T18:39:45.000000Z
                         members_count: 1
                         currentUser:
                           role_name: Workspace Owner
                           email: user@example.com
                           workspace_id: 1874
-                          joined_at: '2025-12-18 18:39:45'
+                          joined_at: 2025-12-18 18:39:45
                           role_id: 3
                           is_owner: true
                           member_id: 2736
@@ -165,7 +176,7 @@ paths:
                           role_name: Workspace Owner
                           email: user@example.com
                           workspace_id: 1874
-                          joined_at: '2025-12-18 18:39:45'
+                          joined_at: 2025-12-18 18:39:45
                           role_id: 3
                           is_owner: true
                           member_id: 2736
@@ -184,19 +195,18 @@ paths:
                               restrictions: []
                     status: success
                     seo: null
-        '401':
-          $ref: '#/components/responses/401-Response'
-
+        "401":
+          $ref: "#/components/responses/401-Response"
   /user/space-usage:
     get:
       tags:
-        - User & Workspaces
+        - Account
       summary: Get user space usage
       operationId: getSpaceUsage
       parameters:
-        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: "#/components/parameters/WorkspaceId"
       responses:
-        '200':
+        "200":
           description: Successfully retrieved space usage
           content:
             application/json:
@@ -207,25 +217,25 @@ paths:
                     type: integer
                     description: Total space used in bytes
                     example: 120042057597
+                    format: int64
                   available:
                     type: integer
                     description: Available space in bytes
                     example: 6597069766656
+                    format: int64
                   status:
                     type: string
                     example: success
-
-        '401':
-          $ref: '#/components/responses/401-Response'
-
+        "401":
+          $ref: "#/components/responses/401-Response"
   /workspace:
     post:
       tags:
-        - User & Workspaces
+        - Workspaces
       summary: Create a new workspace
       operationId: createWorkspace
       parameters:
-        - $ref: '#/components/parameters/XSRFToken'
+        - $ref: "#/components/parameters/XSRFToken"
       requestBody:
         required: true
         content:
@@ -237,13 +247,13 @@ paths:
               properties:
                 name:
                   type: string
-                  example: 'My Workspace'
+                  example: My Workspace
             examples:
               example:
                 value:
                   name: test2
       responses:
-        '200':
+        "200":
           description: Workspace created
           content:
             application/json:
@@ -254,22 +264,22 @@ paths:
                     type: string
                     example: success
                   workspace:
-                    $ref: '#/components/schemas/Workspace'
+                    $ref: "#/components/schemas/Workspace"
               examples:
                 example:
                   value:
                     workspace:
                       owner_id: 15843
                       name: test2
-                      updated_at: '2025-12-18T18:39:45.000000Z'
-                      created_at: '2025-12-18T18:39:45.000000Z'
+                      updated_at: 2025-12-18T18:39:45.000000Z
+                      created_at: 2025-12-18T18:39:45.000000Z
                       id: 1874
                       members_count: 1
                       currentUser:
                         role_name: Workspace Owner
                         email: user@example.com
                         workspace_id: 1874
-                        joined_at: '2025-12-18 18:39:45'
+                        joined_at: 2025-12-18 18:39:45
                         role_id: 3
                         is_owner: true
                         member_id: 2736
@@ -283,7 +293,7 @@ paths:
                         role_name: Workspace Owner
                         email: user@example.com
                         workspace_id: 1874
-                        joined_at: '2025-12-18 18:39:45'
+                        joined_at: 2025-12-18 18:39:45
                         role_id: 3
                         is_owner: true
                         member_id: 2736
@@ -294,15 +304,14 @@ paths:
                         display_name: user
                         model_type: member
                     status: success
-        '401':
-          $ref: '#/components/responses/401-Response'
-        '422':
-          $ref: '#/components/responses/422-Response'
-
+        "401":
+          $ref: "#/components/responses/401-Response"
+        "422":
+          $ref: "#/components/responses/422-Response"
   /workspace/{id}:
     get:
       tags:
-        - User & Workspaces
+        - Workspaces
       summary: Get workspace details
       operationId: getWorkspace
       parameters:
@@ -312,7 +321,7 @@ paths:
           schema:
             type: integer
       responses:
-        '200':
+        "200":
           description: Workspace details
           content:
             application/json:
@@ -320,15 +329,15 @@ paths:
                 type: object
                 properties:
                   workspace:
-                    $ref: '#/components/schemas/Workspace'
+                    $ref: "#/components/schemas/Workspace"
                   status:
                     type: string
                     example: success
-        '401':
-          $ref: '#/components/responses/401-Response'
+        "401":
+          $ref: "#/components/responses/401-Response"
     put:
       tags:
-        - User & Workspaces
+        - Workspaces
       summary: Update workspace
       operationId: updateWorkspace
       parameters:
@@ -346,7 +355,7 @@ paths:
                 name:
                   type: string
       responses:
-        '200':
+        "200":
           description: Workspace updated
           content:
             application/json:
@@ -354,18 +363,20 @@ paths:
                 type: object
                 properties:
                   workspace:
-                    $ref: '#/components/schemas/Workspace'
+                    $ref: "#/components/schemas/Workspace"
                   status:
                     type: string
                     example: success
-        '401':
-          $ref: '#/components/responses/401-Response'
+        "401":
+          $ref: "#/components/responses/401-Response"
     delete:
       tags:
-        - User & Workspaces
+        - Workspaces
       summary: Delete workspace
-      description: |
-        Deletes a workspace. Uses Laravel method spoofing - send as POST with `_method=DELETE` query parameter.
+      description: >
+        Deletes a workspace. Uses Laravel method spoofing - send as POST with
+        `_method=DELETE` query parameter.
+
         Only the workspace owner can delete a workspace.
       operationId: deleteWorkspace
       parameters:
@@ -379,10 +390,11 @@ paths:
           required: true
           schema:
             type: string
-            enum: [DELETE]
+            enum:
+              - DELETE
           description: Laravel method spoofing - must be DELETE
       responses:
-        '200':
+        "200":
           description: Workspace deleted successfully
           content:
             application/json:
@@ -396,15 +408,14 @@ paths:
                 example:
                   value:
                     status: success
-        '401':
-          $ref: '#/components/responses/401-Response'
-        '403':
+        "401":
+          $ref: "#/components/responses/401-Response"
+        "403":
           description: Forbidden - user is not the workspace owner
-
   /workspace/{id}/avatar:
     post:
       tags:
-        - User & Workspaces
+        - Workspaces
       summary: Upload workspace avatar
       operationId: updateWorkspaceAvatar
       parameters:
@@ -421,9 +432,9 @@ paths:
               properties:
                 avatar:
                   type: string
-                  description: 'Base64 encoded image or multipart form data (TBD)'
+                  description: Base64 encoded image or multipart form data (TBD)
       responses:
-        '200':
+        "200":
           description: Avatar updated
           content:
             application/json:
@@ -431,21 +442,20 @@ paths:
                 type: object
                 properties:
                   workspace:
-                    $ref: '#/components/schemas/Workspace'
+                    $ref: "#/components/schemas/Workspace"
                   status:
                     type: string
                     example: success
-        '401':
-          $ref: '#/components/responses/401-Response'
-
+        "401":
+          $ref: "#/components/responses/401-Response"
   /workspace_roles:
     get:
       tags:
-        - User & Workspaces
+        - Workspaces
       summary: Get available workspace roles
       operationId: getWorkspaceRoles
       responses:
-        '200':
+        "200":
           description: Roles retrieved
           content:
             application/json:
@@ -458,7 +468,7 @@ paths:
                       data:
                         type: array
                         items:
-                          $ref: '#/components/schemas/WorkspaceRole'
+                          $ref: "#/components/schemas/WorkspaceRole"
                       current_page:
                         type: integer
                       last_page:
@@ -471,13 +481,12 @@ paths:
                   status:
                     type: string
                     example: success
-        '401':
-          $ref: '#/components/responses/401-Response'
-
+        "401":
+          $ref: "#/components/responses/401-Response"
   /workspace_files:
     get:
       tags:
-        - User & Workspaces
+        - Workspaces
       summary: Get workspace file stats
       operationId: getWorkspaceFiles
       parameters:
@@ -487,7 +496,7 @@ paths:
             type: integer
           description: Workspace ID. Use `0` for the user's default personal workspace.
       responses:
-        '200':
+        "200":
           description: Stats retrieved
           content:
             application/json:
@@ -500,12 +509,12 @@ paths:
                   size:
                     type: integer
                     example: 4846974
+                    format: int64
                   status:
                     type: string
                     example: success
-        '401':
-          $ref: '#/components/responses/401-Response'
-
+        "401":
+          $ref: "#/components/responses/401-Response"
   /notes:
     get:
       tags:
@@ -513,7 +522,7 @@ paths:
       summary: Get all notes
       operationId: getNotes
       responses:
-        '200':
+        "200":
           description: Notes retrieved
           content:
             application/json:
@@ -532,9 +541,8 @@ paths:
                       type: string
                     updated_at:
                       type: string
-        '401':
-          $ref: '#/components/responses/401-Response'
-
+        "401":
+          $ref: "#/components/responses/401-Response"
   /getNote/{id}:
     get:
       tags:
@@ -548,7 +556,7 @@ paths:
           schema:
             type: integer
       responses:
-        '200':
+        "200":
           description: Note retrieved
           content:
             application/json:
@@ -564,11 +572,10 @@ paths:
                         type: string
                       body:
                         type: string
-        '401':
-          $ref: '#/components/responses/401-Response'
-        '404':
+        "401":
+          $ref: "#/components/responses/401-Response"
+        "404":
           description: Note not found
-
   /notes/create:
     post:
       tags:
@@ -589,7 +596,7 @@ paths:
                   type: string
                   example: Note content goes here
       responses:
-        '201':
+        "201":
           description: Note created successfully
           content:
             application/json:
@@ -612,19 +619,18 @@ paths:
                         type: string
                       updated_at:
                         type: string
-        '401':
-          $ref: '#/components/responses/401-Response'
-        '422':
-          $ref: '#/components/responses/422-Response'
-
+        "401":
+          $ref: "#/components/responses/401-Response"
+        "422":
+          $ref: "#/components/responses/422-Response"
   /users/{userId}/folders:
     get:
       tags:
-        - Files and Folders
+        - Drive
       summary: Get all folders for a user
       operationId: getUserFolders
       parameters:
-        - $ref: '#/components/parameters/XSRFToken'
+        - $ref: "#/components/parameters/XSRFToken"
         - name: userId
           in: path
           required: true
@@ -640,15 +646,18 @@ paths:
           in: query
           schema:
             type: integer
-          description: Filter folders by workspace ID. Use `0` for the user's default personal workspace.
+          description: Filter folders by workspace ID. Use `0` for the user's default
+            personal workspace.
         - name: vault
           in: query
           schema:
             type: integer
-            enum: [0, 1]
+            enum:
+              - 0
+              - 1
           description: When set to `1`, only return vault (encrypted) folder tree.
       responses:
-        '200':
+        "200":
           description: Successfully retrieved folders
           content:
             application/json:
@@ -658,11 +667,11 @@ paths:
                   folders:
                     type: array
                     items:
-                      $ref: '#/components/schemas/FileEntry'
+                      $ref: "#/components/schemas/FileEntry"
                   rootFolder:
                     description: Root folder information (web client uses this for breadcrumbs)
                     allOf:
-                      - $ref: '#/components/schemas/FileEntry'
+                      - $ref: "#/components/schemas/FileEntry"
                   status:
                     type: string
                     example: success
@@ -677,7 +686,7 @@ paths:
                       - id: 111344
                         name: folder
                         parent_id: null
-                        path: '111344'
+                        path: "111344"
                         type: folder
                         workspace_id: 0
                         permissions:
@@ -691,8 +700,8 @@ paths:
                     rootFolder:
                       type: folder
                       id: 0
-                      hash: '0'
-                      path: ''
+                      hash: "0"
+                      path: ""
                       name: All Files
                       workspace_id: 0
                       permissions:
@@ -708,11 +717,10 @@ paths:
                           owns_entry: true
                     status: success
                     seo: null
-        '401':
-          $ref: '#/components/responses/401-Response'
-        '403':
-          $ref: '#/components/responses/403-Response'
-
+        "401":
+          $ref: "#/components/responses/401-Response"
+        "403":
+          $ref: "#/components/responses/403-Response"
   /uploads:
     post:
       tags:
@@ -732,17 +740,23 @@ paths:
                 parentId:
                   type: integer
                   nullable: true
-                  description: ID of folder where this file should be uploaded, `null` will upload to root
+                  description: ID of folder where this file should be uploaded, `null` will upload
+                    to root
                   example: null
+                  format: int64
                 relativePath:
                   type: string
-                  description: "Folders in the path provided here will be auto created, if they don't exist already. This is mainly useful when uploading a folder from browser. It should include original filename as well: <br> `/some/folders/here/file-name.jpg`"
+                  description: "Folders in the path provided here will be auto created, if they
+                    don't exist already. This is mainly useful when uploading a
+                    folder from browser. It should include original filename as
+                    well: <br> `/some/folders/here/file-name.jpg`"
                 workspaceId:
                   type: integer
-                  description: ID of workspace where file should be uploaded. Use `0` for the user's default personal workspace.
+                  description: ID of workspace where file should be uploaded. Use `0` for the
+                    user's default personal workspace.
                   example: 0
       responses:
-        '201':
+        "201":
           description: File was uploaded
           content:
             application/json:
@@ -753,29 +767,36 @@ paths:
                     type: string
                     example: success
                   fileEntry:
-                    $ref: '#/components/schemas/FileEntry'
-        '401':
-          $ref: '#/components/responses/401-Response'
-        '403':
-          $ref: '#/components/responses/403-Response'
-        '422':
+                    $ref: "#/components/schemas/FileEntry"
+        "401":
+          $ref: "#/components/responses/401-Response"
+        "403":
+          $ref: "#/components/responses/403-Response"
+        "422":
           description: Invalid data specified
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ValidationError'
+                $ref: "#/components/schemas/ValidationError"
+      description: >
+        Simple multipart upload. There is NO overwrite-in-place: uploading a
+        name that already exists in the folder creates a NEW entry with a new id
 
+        (the old entry stays). To replace content, upload, then trash the old
+        entry. Use /s3/multipart/* for large files.
   /uploads/validate:
     post:
       tags:
         - Uploads
       summary: Validate files before upload (duplicate detection)
       operationId: validateUpload
-      description: |
+      description: >
         Check if files already exist in the specified location before uploading.
-        Returns a list of duplicate filenames. This endpoint performs path-aware duplicate detection.
+
+        Returns a list of duplicate filenames. This endpoint performs path-aware
+        duplicate detection.
       parameters:
-        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: "#/components/parameters/WorkspaceId"
       requestBody:
         required: true
         content:
@@ -804,10 +825,12 @@ paths:
                         type: integer
                         example: 1048576
                         description: File size in bytes
+                        format: int64
                       relativePath:
                         type: string
                         example: /vacation/2024
-                        description: Path where file would be uploaded (used for path-aware duplicate detection)
+                        description: Path where file would be uploaded (used for path-aware duplicate
+                          detection)
                 workspaceId:
                   type: integer
                   description: Optional workspace ID to check for duplicates within
@@ -832,7 +855,7 @@ paths:
                       size: 1248576
                       relativePath: /photos
       responses:
-        '200':
+        "200":
           description: Validation complete
           content:
             application/json:
@@ -871,24 +894,26 @@ paths:
                       - photo1.jpg
                       - document.pdf
                     status: success
-        '400':
+        "400":
           description: Invalid request (e.g., empty files array)
           content:
             text/html:
               schema:
                 type: string
-        '401':
-          $ref: '#/components/responses/401-Response'
-
+        "401":
+          $ref: "#/components/responses/401-Response"
   /entry/getAvailableName:
     post:
       tags:
-        - Files and Folders
+        - Drive
       summary: Get an available alternative filename
       operationId: getAvailableName
-      description: |
-        When a file with the same name already exists, this endpoint suggests an alternative filename
+      description: >
+        When a file with the same name already exists, this endpoint suggests an
+        alternative filename
+
         by appending a counter (e.g., "file.txt" becomes "file (1).txt").
+
         Used in conjunction with /uploads/validate to handle duplicate files.
       requestBody:
         required: true
@@ -908,6 +933,7 @@ paths:
                   nullable: true
                   description: ID of the parent folder where file will be uploaded
                   example: null
+                  format: int64
                 workspaceId:
                   type: integer
                   description: Workspace ID for the file
@@ -925,7 +951,7 @@ paths:
                   name: archive.tar.gz
                   parentId: 123
       responses:
-        '200':
+        "200":
           description: Alternative filename generated
           content:
             application/json:
@@ -945,21 +971,26 @@ paths:
                   summary: Second duplicate
                   value:
                     name: report (2).pdf
-        '401':
-          $ref: '#/components/responses/401-Response'
-        '422':
-          $ref: '#/components/responses/422-Response'
-
+        "401":
+          $ref: "#/components/responses/401-Response"
+        "422":
+          $ref: "#/components/responses/422-Response"
   /s3/multipart/create:
     post:
       tags:
-        - Multipart Uploads
+        - Uploads
       summary: Initialize a multipart upload
-      description: |
-        Initiates a multipart upload for files >= 5MB. Returns an uploadId and key
-        that must be used for all subsequent part operations (signing, completion, abort).
-        
-        The multipart threshold is 5MB (5,242,880 bytes). Files smaller than this
+      description: >
+        Initiates a multipart upload for files >= 5MB. Returns an uploadId and
+        key
+
+        that must be used for all subsequent part operations (signing,
+        completion, abort).
+
+
+        The multipart threshold is 5MB (5,242,880 bytes). Files smaller than
+        this
+
         should use the simple upload flow via `/s3/simple/presign`.
       operationId: createMultipartUpload
       requestBody:
@@ -993,7 +1024,8 @@ paths:
                   example: dmg
                 relativePath:
                   type: string
-                  description: Folder path for auto-creation (alternative to parentId in /s3/entries)
+                  description: Folder path for auto-creation (alternative to parentId in
+                    /s3/entries)
                   example: Downloads/Apps
                 workspaceId:
                   type: integer
@@ -1027,7 +1059,7 @@ paths:
                   workspaceId: 0
                   parentId: null
       responses:
-        '200':
+        "200":
           description: Multipart upload initialized
           content:
             application/json:
@@ -1056,23 +1088,28 @@ paths:
                     uploadId: AFNhWKh6Cn6fOryIGSCF4GFVTXB1CnOpdipc0ZHJIHwk9YBgHjLXwXhQkzQ4LmXVkW46cl1ICuQFI4KPBWXt
                     acl: private
                     status: success
-        '401':
-          $ref: '#/components/responses/401-Response'
-        '422':
-          $ref: '#/components/responses/422-Response'
-
+        "401":
+          $ref: "#/components/responses/401-Response"
+        "422":
+          $ref: "#/components/responses/422-Response"
   /s3/multipart/batch-sign-part-urls:
     post:
       tags:
-        - Multipart Uploads
+        - Uploads
       summary: Get signed URLs for uploading parts
-      description: |
+      description: >
         Gets presigned URLs for uploading one or more parts. Each part should be
+
         ~5MB (5,242,880 bytes) except for the last part which may be smaller.
-        
-        The web client typically signs one part at a time due to Uppy's streaming
+
+
+        The web client typically signs one part at a time due to Uppy's
+        streaming
+
         approach, but batch signing multiple parts is supported for efficiency.
-        Parts can be uploaded concurrently (recommended limit: 8 concurrent uploads).
+
+        Parts can be uploaded concurrently (recommended limit: 8 concurrent
+        uploads).
       operationId: batchSignPartUrls
       requestBody:
         required: true
@@ -1095,9 +1132,10 @@ paths:
                   type: array
                   items:
                     type: integer
-                  example: [1]
+                  example:
+                    - 1
       responses:
-        '200':
+        "200":
           description: Signed URLs generated
           content:
             application/json:
@@ -1118,15 +1156,14 @@ paths:
                   status:
                     type: string
                     example: success
-        '401':
-          $ref: '#/components/responses/401-Response'
-        '422':
-          $ref: '#/components/responses/422-Response'
-
+        "401":
+          $ref: "#/components/responses/401-Response"
+        "422":
+          $ref: "#/components/responses/422-Response"
   /s3/multipart/complete:
     post:
       tags:
-        - Multipart Uploads
+        - Uploads
       summary: Complete a multipart upload
       operationId: completeMultipartUpload
       requestBody:
@@ -1150,7 +1187,8 @@ paths:
                   example: AFNhWKh6Cn6fOryIGSCF4GFVTXB1CnOpdipc0ZHJIHwk9YBgHjLX...
                 parts:
                   type: array
-                  description: Array of uploaded parts with their ETags. ETags must include the surrounding quotes.
+                  description: Array of uploaded parts with their ETags. ETags must include the
+                    surrounding quotes.
                   items:
                     type: object
                     required:
@@ -1189,7 +1227,7 @@ paths:
                     - PartNumber: 28
                       ETag: '"fb3082539c23a706b9b7f369d21e97a8"'
       responses:
-        '200':
+        "200":
           description: Multipart upload completed successfully
           content:
             application/json:
@@ -1208,18 +1246,19 @@ paths:
                   value:
                     location: https://18b804eaa6bc9759e2278f8d5367f42f.r2.cloudflarestorage.com/drimestorage/uploads%2F1e4cbca8-165f-4780-9cb7-fc4d8f2e4834%2F1e4cbca8-165f-4780-9cb7-fc4d8f2e4834
                     status: success
-        '401':
-          $ref: '#/components/responses/401-Response'
-        '422':
-          $ref: '#/components/responses/422-Response'
-
+        "401":
+          $ref: "#/components/responses/401-Response"
+        "422":
+          $ref: "#/components/responses/422-Response"
   /s3/multipart/abort:
     post:
       tags:
-        - Multipart Uploads
+        - Uploads
       summary: Abort a multipart upload
-      description: |
-        Cancels an in-progress multipart upload and cleans up any uploaded parts from S3/R2 storage.
+      description: >
+        Cancels an in-progress multipart upload and cleans up any uploaded parts
+        from S3/R2 storage.
+
         Use this when an upload fails or is cancelled by the user.
       operationId: abortMultipartUpload
       requestBody:
@@ -1241,7 +1280,7 @@ paths:
                   description: The uploadId returned from createMultipartUpload
                   example: AFNhWKh6Cn6fOryIGSCF4GFVTXB1CnOpdipc0ZHJIHwk9YBgHjLX...
       responses:
-        '200':
+        "200":
           description: Multipart upload aborted successfully
           content:
             application/json:
@@ -1251,13 +1290,12 @@ paths:
                   status:
                     type: string
                     example: success
-        '401':
-          $ref: '#/components/responses/401-Response'
-
+        "401":
+          $ref: "#/components/responses/401-Response"
   /s3/multipart/get-uploaded-parts:
     post:
       tags:
-        - Multipart Uploads
+        - Uploads
       summary: List already uploaded parts
       description: |
         Lists parts that have already been uploaded for a multipart upload.
@@ -1288,7 +1326,7 @@ paths:
                   key: uploads/1e4cbca8-165f-4780-9cb7-fc4d8f2e4834/1e4cbca8-165f-4780-9cb7-fc4d8f2e4834
                   uploadId: AFNhWKh6Cn6fOryIGSCF4GFVTXB1CnOpdipc0ZHJIHwk9YBgHjLXwXhQkzQ4LmXVkW46cl1ICuQFI4KPBWXt
       responses:
-        '200':
+        "200":
           description: List of uploaded parts
           content:
             application/json:
@@ -1334,24 +1372,30 @@ paths:
                   value:
                     parts: []
                     status: success
-        '401':
-          $ref: '#/components/responses/401-Response'
-        '404':
+        "401":
+          $ref: "#/components/responses/401-Response"
+        "404":
           description: Upload not found (may have been aborted or completed)
-
   /s3/simple/presign:
     post:
       tags:
         - Uploads
       summary: Get a presigned URL for simple S3 upload
-      description: |
-        Gets a presigned URL for uploading files smaller than 5MB using a single PUT request.
+      description: >
+        Gets a presigned URL for uploading files smaller than 5MB using a single
+        PUT request.
+
         The presigned URL is valid for 3600 seconds (1 hour).
-        
-        After uploading to the presigned URL, call `/s3/entries` to create the file entry
+
+
+        After uploading to the presigned URL, call `/s3/entries` to create the
+        file entry
+
         in the Drime database.
-        
-        For files >= 5MB, use the multipart upload flow starting with `/s3/multipart/create`.
+
+
+        For files >= 5MB, use the multipart upload flow starting with
+        `/s3/multipart/create`.
       operationId: getPresignedUrl
       requestBody:
         required: true
@@ -1384,9 +1428,12 @@ paths:
                   example: pdf
                 relativePath:
                   type: string
-                  description: |
-                    Folder path for the file. Used in /s3/entries to auto-create folders.
-                    Format: "folder/subfolder/filename.ext" or empty string for root.
+                  description: >
+                    Folder path for the file. Used in /s3/entries to auto-create
+                    folders.
+
+                    Format: "folder/subfolder/filename.ext" or empty string for
+                    root.
                   example: ""
                 workspaceId:
                   type: integer
@@ -1420,7 +1467,7 @@ paths:
                   workspaceId: 0
                   parentId: null
       responses:
-        '200':
+        "200":
           description: Presigned URL generated
           content:
             application/json:
@@ -1450,25 +1497,31 @@ paths:
                     key: uploads/71ea55f2-1ba7-46ad-98b7-db487ecac2f6/71ea55f2-1ba7-46ad-98b7-db487ecac2f6
                     acl: private
                     status: success
-        '401':
-          $ref: '#/components/responses/401-Response'
-        '422':
-          $ref: '#/components/responses/422-Response'
-
+        "401":
+          $ref: "#/components/responses/401-Response"
+        "422":
+          $ref: "#/components/responses/422-Response"
   /s3/entries:
     post:
       tags:
         - Uploads
       summary: Create file entry after S3 upload
-      description: |
+      description: >
         Creates a file entry in the Drime database after successfully uploading
+
         the file to S3/R2. This is the final step in both simple and multipart
+
         upload flows.
-        
-        The `filename` parameter should be the UUID portion of the S3 key (without
+
+
+        The `filename` parameter should be the UUID portion of the S3 key
+        (without
+
         the `uploads/` prefix and folder structure).
-        
+
+
         If `relativePath` is provided, the file will be placed in the specified
+
         folder path, creating any missing folders automatically.
       operationId: createS3Entry
       requestBody:
@@ -1511,9 +1564,12 @@ paths:
                   example: null
                 relativePath:
                   type: string
-                  description: |
-                    Folder path for the file. If provided, folders will be auto-created
-                    and parentId is ignored. Format: "folder/subfolder/filename.ext"
+                  description: >
+                    Folder path for the file. If provided, folders will be
+                    auto-created
+
+                    and parentId is ignored. Format:
+                    "folder/subfolder/filename.ext"
                   example: UploadFromMobile/IMG_5027.jpeg
                 workspaceId:
                   type: integer
@@ -1554,7 +1610,7 @@ paths:
                   clientExtension: jpeg
                   relativePath: UploadFromMobile/IMG_5027.jpeg
       responses:
-        '200':
+        "200":
           description: File entry created successfully
           content:
             application/json:
@@ -1565,7 +1621,7 @@ paths:
                     type: string
                     example: success
                   fileEntry:
-                    $ref: '#/components/schemas/FileEntry'
+                    $ref: "#/components/schemas/FileEntry"
               examples:
                 simpleUpload:
                   summary: Simple upload result
@@ -1587,8 +1643,8 @@ paths:
                       vault_id: null
                       iv: null
                       file_hash: null
-                      updated_at: "2025-12-22T13:45:07.000000Z"
-                      created_at: "2025-12-22T13:45:07.000000Z"
+                      updated_at: 2025-12-22T13:45:07.000000Z
+                      created_at: 2025-12-22T13:45:07.000000Z
                       id: 488163222
                       path: "488163222"
                       hash: NDg4MTYzMjIyfA
@@ -1612,56 +1668,73 @@ paths:
                       file_size: 4112271
                       parent_id: 488163414
                       id: 488163423
-                      path: "488163414/488163423"
+                      path: 488163414/488163423
                       hash: NDg4MTYzNDIzfA
                       parent:
                         id: 488163414
                         name: UploadFromMobile
                         type: folder
                     status: success
-        '401':
-          $ref: '#/components/responses/401-Response'
-        '422':
-          $ref: '#/components/responses/422-Response'
-
+        "401":
+          $ref: "#/components/responses/401-Response"
+        "422":
+          $ref: "#/components/responses/422-Response"
   /drive/file-entries:
     get:
       tags:
-        - Files and Folders
+        - Drive
       summary: Get file entries
-      description: Get the list of all file entries you have access to
+      description: >
+        Lists entries you can access. Response is a flat Laravel page (data,
+        current_page, last_page, total, next_page_url ...), NOT wrapped in
+        `pagination`.
+
+        Quirks: folders come first, then files. `filters` is a base64-encoded
+        JSON string. `query` (search) IGNORES `parentIds`
+
+        (search is account-wide, filter results by `parent_id`/`path`
+        client-side). `entryIds` only resolves root-level folders.
+
+        `sharedOnly=1` means "shared with me", not "entries that have links";
+        each row carries `shareable_link_count` and `shareable_link` (newest
+        link).
+
+        Rate-limit headers (`x-ratelimit-limit`, `x-ratelimit-remaining`) are
+        returned on every call.
       operationId: indexEntry
       parameters:
         - name: perPage
           in: query
           description: How many entries to return per page
           schema:
-            type: 'integer'
-            format: 'int64'
+            type: integer
+            format: int64
             default: 50
         - name: deletedOnly
           in: query
           description: Whether only trashed entries should be returned
           schema:
-            type: 'boolean'
+            type: boolean
         - name: starredOnly
           in: query
           description: Whether only starred entries should be returned
           schema:
-            type: 'boolean'
+            type: boolean
         - name: recentOnly
           in: query
           description: Whether only recent entries should be returned
           schema:
-            type: 'boolean'
+            type: boolean
         - name: sharedOnly
           in: query
-          description: Whether only entries that have been shared with you should be returned
+          description: Whether only entries that have been shared with you should be
+            returned
           schema:
-            type: 'boolean'
+            type: boolean
         - name: backup
           in: query
-          description: Filter by backup status. Use `0` for non-backup files, `1` for backup files.
+          description: Filter by backup status. Use `0` for non-backup files, `1` for
+            backup files.
           schema:
             type: integer
             enum:
@@ -1672,19 +1745,19 @@ paths:
           in: query
           description: Search query entry names should be filtered on
           schema:
-            type: 'string'
+            type: string
         - name: type
           in: query
           description: File type entries should be filtered on
           schema:
-            type: 'string'
+            type: string
             enum:
-              - 'folder'
-              - 'image'
-              - 'text'
-              - 'audio'
-              - 'video'
-              - 'pdf'
+              - folder
+              - image
+              - text
+              - audio
+              - video
+              - pdf
         - name: parentIds
           in: query
           description: Only entries that are children of specified folders will be returned
@@ -1696,13 +1769,15 @@ paths:
               format: int64
         - name: workspaceId
           in: query
-          description: Only return entries in specified workspace. Use `0` for the user's default personal workspace.
+          description: Only return entries in specified workspace. Use `0` for the user's
+            default personal workspace.
           schema:
             type: integer
             default: 0
         - name: pageId
           in: query
-          description: Used by the web client to scope listings. For search results the web client uses `pageId=search`.
+          description: Used by the web client to scope listings. For search results the
+            web client uses `pageId=search`.
           schema:
             type: string
         - name: folderId
@@ -1737,7 +1812,7 @@ paths:
               - desc
             default: desc
       responses:
-        '200':
+        "200":
           description: Successful operation
           content:
             application/json:
@@ -1747,7 +1822,7 @@ paths:
                   data:
                     type: array
                     items:
-                      $ref: '#/components/schemas/FileEntry'
+                      $ref: "#/components/schemas/FileEntry"
                   folder:
                     type: object
                     nullable: true
@@ -1770,22 +1845,22 @@ paths:
                   value:
                     data:
                       - id: 485529677
-                        name: 'My Documents'
-                        type: 'folder'
-                        hash: 'NDg1NTI5Njc3fA'
+                        name: My Documents
+                        type: folder
+                        hash: NDg1NTI5Njc3fA
                         file_size: 0
                         parent_id: null
-                        created_at: '2024-01-15T10:30:00.000000Z'
-                        updated_at: '2024-01-15T10:30:00.000000Z'
+                        created_at: 2024-01-15T10:30:00.000000Z
+                        updated_at: 2024-01-15T10:30:00.000000Z
                       - id: 485529678
-                        name: 'photo.jpg'
-                        type: 'image'
-                        hash: 'NDg1NTI5Njc4fA'
+                        name: photo.jpg
+                        type: image
+                        hash: NDg1NTI5Njc4fA
                         file_size: 2048576
                         parent_id: null
-                        mime: 'image/jpeg'
-                        created_at: '2024-01-14T08:20:00.000000Z'
-                        updated_at: '2024-01-14T08:20:00.000000Z'
+                        mime: image/jpeg
+                        created_at: 2024-01-14T08:20:00.000000Z
+                        updated_at: 2024-01-14T08:20:00.000000Z
                     folder: null
                     current_page: 1
                     last_page: 1
@@ -1793,14 +1868,14 @@ paths:
                     total: 2
                     from: 1
                     to: 2
-        '401':
-          $ref: '#/components/responses/401-Response'
-        '403':
-          $ref: '#/components/responses/403-Response'
+        "401":
+          $ref: "#/components/responses/401-Response"
+        "403":
+          $ref: "#/components/responses/403-Response"
   /file-entries/delete:
     post:
       tags:
-        - Files and Folders
+        - Drive
       summary: Delete entries (move to trash or delete permanently)
       operationId: deleteEntries
       requestBody:
@@ -1820,23 +1895,29 @@ paths:
                       - type: string
                       - type: integer
                 deleteForever:
-                  description: Whether entries should be deleted permanently, instead of being moved to trash
+                  description: Whether entries should be deleted permanently, instead of being
+                    moved to trash
                   type: boolean
                   example: false
                 emptyTrash:
-                  description: When true with empty entryIds array, permanently deletes all items in trash
+                  description: When true with empty entryIds array, permanently deletes all items
+                    in trash
                   type: boolean
                   example: false
             examples:
               moveToTrash:
                 summary: Move entries to trash
                 value:
-                  entryIds: [123, 456]
+                  entryIds:
+                    - 123
+                    - 456
                   deleteForever: false
               deletePermanently:
                 summary: Delete entries permanently
                 value:
-                  entryIds: [123, 456]
+                  entryIds:
+                    - 123
+                    - 456
                   deleteForever: true
               emptyTrash:
                 summary: Empty entire trash
@@ -1844,7 +1925,7 @@ paths:
                   entryIds: []
                   emptyTrash: true
       responses:
-        '200':
+        "200":
           description: Entries deleted successfully
           content:
             application/json:
@@ -1854,35 +1935,41 @@ paths:
                   status:
                     type: string
                     example: success
-        '401':
-          $ref: '#/components/responses/401-Response'
-        '403':
-          $ref: '#/components/responses/403-Response'
-        '422':
+        "401":
+          $ref: "#/components/responses/401-Response"
+        "403":
+          $ref: "#/components/responses/403-Response"
+        "422":
           description: Invalid data specified
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ValidationError'
-
+                $ref: "#/components/schemas/ValidationError"
   /file-entry-tags:
     get:
       tags:
-        - Files and Folders
+        - Tags
       summary: Search or get file entry tags
       operationId: getFileEntryTags
-      description: |
-        Get tags that can be applied to file entries, optionally filtered by a search query.
+      description: >-
+        Get tags that can be applied to file entries, optionally filtered by a
+        search query.
+
         Used for autocomplete and tag search functionality.
+
+
+
+        Rows: id, name, description, color, model_type. Response key is
+        `results`.
       parameters:
         - name: query
           in: query
           schema:
             type: string
           description: Search query to filter tags
-          example: ''
+          example: ""
       responses:
-        '200':
+        "200":
           description: Successfully retrieved tags
           content:
             application/json:
@@ -1892,21 +1979,23 @@ paths:
                   tags:
                     type: array
                     items:
-                      $ref: '#/components/schemas/Tag'
-        '401':
-          $ref: '#/components/responses/401-Response'
-
+                      $ref: "#/components/schemas/Tag"
+        "401":
+          $ref: "#/components/responses/401-Response"
   /file-backup:
     get:
       tags:
-        - Files and Folders
+        - Backup
       summary: Get file backup history
       operationId: getFileBackupHistory
-      description: |
+      description: |-
         Returns backup/version history for a given file.
         Web clients call this to show previous versions (may be empty).
+
+
+        Requires `userId`; without it the API answers 400.
       parameters:
-        - $ref: '#/components/parameters/XSRFToken'
+        - $ref: "#/components/parameters/XSRFToken"
         - name: file_id
           in: query
           required: true
@@ -1939,7 +2028,7 @@ paths:
           description: Workspace ID. Use `0` for the user's default personal workspace.
           example: 1874
       responses:
-        '200':
+        "200":
           description: Successfully retrieved backup history
           content:
             application/json:
@@ -1995,20 +2084,19 @@ paths:
                       total: 0
                     status: success
                     seo: null
-        '401':
-          $ref: '#/components/responses/401-Response'
-
+        "401":
+          $ref: "#/components/responses/401-Response"
   /entry/convert:
     post:
       tags:
-        - Files and Folders
+        - Drive
       summary: Convert a file by URL
       operationId: convertEntry
       description: |
         Requests a server-side conversion of an existing file accessible by URL.
         The web client uses this to convert formats (example: JPEG to PNG).
       parameters:
-        - $ref: '#/components/parameters/XSRFToken'
+        - $ref: "#/components/parameters/XSRFToken"
         - name: workspaceId
           in: query
           required: false
@@ -2044,23 +2132,24 @@ paths:
                   filename: IMG_5027.jpeg
                   outputformat: png
       responses:
-        '200':
+        "200":
           description: Conversion accepted or completed
           content:
             application/json:
               schema:
                 type: object
-                description: Response body was not captured in the provided HAR (may be large). Shape is best-effort.
-        '401':
-          $ref: '#/components/responses/401-Response'
-        '422':
-          $ref: '#/components/responses/422-Response'
-
+                description: Response body was not captured in the provided HAR (may be large).
+                  Shape is best-effort.
+        "401":
+          $ref: "#/components/responses/401-Response"
+        "422":
+          $ref: "#/components/responses/422-Response"
   /file-entries:
     delete:
       tags:
-        - Files and Folders
-      summary: Move entries to trash or delete permanently (deprecated - use POST /file-entries/delete)
+        - Drive
+      summary: Move entries to trash or delete permanently (deprecated - use POST
+        /file-entries/delete)
       operationId: entriesDelete
       deprecated: true
       requestBody:
@@ -2076,11 +2165,12 @@ paths:
                   items:
                     type: string
                 deleteForever:
-                  description: Whether entries should be deleted permantently, instead of being moved to trash
+                  description: Whether entries should be deleted permantently, instead of being
+                    moved to trash
                   type: boolean
                   example: false
       responses:
-        '200':
+        "200":
           description: Entries deleted successfully
           content:
             application/json:
@@ -2090,21 +2180,20 @@ paths:
                   status:
                     type: string
                     example: success
-        '401':
-          $ref: '#/components/responses/401-Response'
-        '403':
-          $ref: '#/components/responses/403-Response'
-        '422':
+        "401":
+          $ref: "#/components/responses/401-Response"
+        "403":
+          $ref: "#/components/responses/403-Response"
+        "422":
           description: Invalid data specified
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ValidationError'
-
+                $ref: "#/components/schemas/ValidationError"
   /file-entries/download/{hash}:
     get:
       tags:
-        - Files and Folders
+        - Drive
       summary: Download a file or folder by hash
       operationId: downloadFileByHash
       parameters:
@@ -2116,7 +2205,7 @@ paths:
           description: Hash of the file entry to download
           example: MzI2MHxwYWRkaQ
       responses:
-        '200':
+        "200":
           description: File downloaded successfully
           headers:
             Content-Disposition:
@@ -2134,21 +2223,29 @@ paths:
                 type: string
                 format: binary
                 description: Returned for folder downloads (auto-zipped)
-        '401':
-          $ref: '#/components/responses/401-Response'
-        '403':
-          $ref: '#/components/responses/403-Response'
-        '404':
+        "401":
+          $ref: "#/components/responses/401-Response"
+        "403":
+          $ref: "#/components/responses/403-Response"
+        "404":
           description: File entry not found
+      description: >
+        Responds 302 to a presigned S3/R2 URL. Do NOT forward the Authorization
+        header to that redirect target (the signed URL carries its own auth and
+        S3 rejects extra auth).
 
+        Public shares: `?shareable_link={linkHash}[&password=]` needs no token
+        but sends no CORS headers; raw downloads are not logged as a view.
+
+        The hash is base64("<entryId>|") without "=" padding, e.g. 488163222 ->
+        NDg4MTYzMjIyfA, so it can be computed from an entry id without a lookup.
   /file-entries/{entryId}/model:
     get:
       tags:
-        - Files and Folders
+        - Drive
       summary: Get a single file entry by ID
-      description: >-
-        Returns the entry's details as JSON. Note the /model suffix:
-        GET /file-entries/{entryId} without it returns the file's content.
+      description: "Returns the entry's details as JSON. Note the /model suffix: GET
+        /file-entries/{entryId} without it returns the file's content."
       operationId: getEntry
       parameters:
         - in: path
@@ -2158,9 +2255,9 @@ paths:
             format: int64
           required: true
           description: Numeric ID of the file entry
-        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: "#/components/parameters/WorkspaceId"
       responses:
-        '200':
+        "200":
           description: File entry retrieved successfully
           content:
             application/json:
@@ -2171,18 +2268,17 @@ paths:
                     type: string
                     example: success
                   fileEntry:
-                    $ref: '#/components/schemas/FileEntry'
-        '401':
-          $ref: '#/components/responses/401-Response'
-        '403':
-          $ref: '#/components/responses/403-Response'
-        '404':
+                    $ref: "#/components/schemas/FileEntry"
+        "401":
+          $ref: "#/components/responses/401-Response"
+        "403":
+          $ref: "#/components/responses/403-Response"
+        "404":
           description: File entry not found
-
   /file-entries/{entryId}:
     put:
       tags:
-        - Files and Folders
+        - Drive
       summary: Update an existing file entry
       parameters:
         - in: path
@@ -2191,10 +2287,10 @@ paths:
             type: integer
             format: int64
           required: true
-        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: "#/components/parameters/WorkspaceId"
       operationId: entryUpdate
       responses:
-        '200':
+        "200":
           description: Entry updated
           content:
             application/json:
@@ -2205,17 +2301,17 @@ paths:
                     type: string
                     example: success
                   fileEntry:
-                    $ref: '#/components/schemas/FileEntry'
-        '401':
-          $ref: '#/components/responses/401-Response'
-        '403':
-          $ref: '#/components/responses/403-Response'
-        '422':
+                    $ref: "#/components/schemas/FileEntry"
+        "401":
+          $ref: "#/components/responses/401-Response"
+        "403":
+          $ref: "#/components/responses/403-Response"
+        "422":
           description: Invalid data specified
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ValidationError'
+                $ref: "#/components/schemas/ValidationError"
       requestBody:
         content:
           application/json:
@@ -2224,20 +2320,18 @@ paths:
               properties:
                 name:
                   type: string
-                  example: 'New name for the entry'
+                  example: New name for the entry
                 description:
                   type: string
-                  example: 'New description for the entry'
-
+                  example: New description for the entry
   /file-entries/{entryId}/metadata:
     post:
       tags:
-        - Files and Folders
+        - Drive
       summary: Set file metadata (modification time, EXIF, Live Photo)
-      description: >-
-        Updates metadata on an existing file without re-uploading its content.
-        Use lastModified (Unix epoch in milliseconds) to preserve the original
-        modification time of the file, like a sync client's SetModTime.
+      description: Updates metadata on an existing file without re-uploading its
+        content. Use lastModified (Unix epoch in milliseconds) to preserve the
+        original modification time of the file, like a sync client's SetModTime.
         At least one of lastModified or exifData must be provided.
       operationId: setEntryMetadata
       parameters:
@@ -2264,9 +2358,10 @@ paths:
                   description: EXIF metadata as base64-encoded JSON (or raw JSON string / object)
                 livePhotoCID:
                   type: string
-                  description: Apple Live Photo content identifier (only stored if not already set)
+                  description: Apple Live Photo content identifier (only stored if not already
+                    set)
       responses:
-        '200':
+        "200":
           description: Metadata stored successfully
           content:
             application/json:
@@ -2279,19 +2374,18 @@ paths:
                   updated:
                     type: boolean
                     example: true
-        '401':
-          $ref: '#/components/responses/401-Response'
-        '403':
-          $ref: '#/components/responses/403-Response'
-        '404':
+        "401":
+          $ref: "#/components/responses/401-Response"
+        "403":
+          $ref: "#/components/responses/403-Response"
+        "404":
           description: File entry not found
-        '422':
+        "422":
           description: No metadata provided
-
   /file-entries/hash/check:
     post:
       tags:
-        - Files and Folders
+        - Drive
       summary: Check if a file with a given content hash exists (deduplication)
       operationId: checkFileHash
       requestBody:
@@ -2312,7 +2406,7 @@ paths:
                   example: 0
                   description: Workspace to search in (defaults to 0, the personal space)
       responses:
-        '200':
+        "200":
           description: Lookup result
           content:
             application/json:
@@ -2325,30 +2419,28 @@ paths:
                   exists:
                     type: boolean
                   entry:
-                    $ref: '#/components/schemas/FileEntry'
-        '401':
-          $ref: '#/components/responses/401-Response'
-        '422':
+                    $ref: "#/components/schemas/FileEntry"
+        "401":
+          $ref: "#/components/responses/401-Response"
+        "422":
           description: Invalid data specified
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ValidationError'
-
+                $ref: "#/components/schemas/ValidationError"
   /file-entries/{entryId}/verify-integrity:
     post:
       tags:
-        - Files and Folders
+        - Drive
       summary: Verify stored file content against a SHA-256 hash
-      description: >-
-        Recomputes the SHA-256 of the stored file content server-side (streamed
-        in 2MB chunks) and compares it with the provided hash. Available to
-        anyone allowed to download the file: its owner, people it is shared
-        with when the share allows downloading, and members of the workspace
-        it belongs to (unless a folder restriction hides it from them). Once
-        the file has been read, the computed hash is saved to file_hash on
-        that first call, whether or not it matches, replacing any value
-        stored before.
+      description: "Recomputes the SHA-256 of the stored file content server-side
+        (streamed in 2MB chunks) and compares it with the provided hash.
+        Available to anyone allowed to download the file: its owner, people it
+        is shared with when the share allows downloading, and members of the
+        workspace it belongs to (unless a folder restriction hides it from
+        them). Once the file has been read, the computed hash is saved to
+        file_hash on that first call, whether or not it matches, replacing any
+        value stored before."
       operationId: verifyFileIntegrity
       parameters:
         - in: path
@@ -2374,7 +2466,7 @@ paths:
                   example: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
                   description: Expected SHA-256 hex digest (64 characters)
       responses:
-        '200':
+        "200":
           description: Verification result
           content:
             application/json:
@@ -2391,28 +2483,28 @@ paths:
                     description: SHA-256 computed by the server from the stored content
                   reason:
                     type: string
-                    description: Present only when the file could not be read (not_a_file, file_not_found, read_failed)
-        '401':
-          $ref: '#/components/responses/401-Response'
-        '403':
-          $ref: '#/components/responses/403-Response'
-        '404':
+                    description: Present only when the file could not be read (not_a_file,
+                      file_not_found, read_failed)
+        "401":
+          $ref: "#/components/responses/401-Response"
+        "403":
+          $ref: "#/components/responses/403-Response"
+        "404":
           description: File entry not found
-        '422':
+        "422":
           description: Invalid data specified
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ValidationError'
-
+                $ref: "#/components/schemas/ValidationError"
   /folders:
     post:
       tags:
-        - Files and Folders
+        - Drive
       summary: Create a new folder
       operationId: createFolder
       parameters:
-        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: "#/components/parameters/WorkspaceId"
       requestBody:
         required: true
         content:
@@ -2422,23 +2514,26 @@ paths:
               properties:
                 name:
                   type: string
-                  example: 'new folder name'
+                  example: new folder name
                 parentId:
                   type: integer
                   nullable: true
-                  description: 'ID of parent folder or null if it should be created at root'
+                  description: ID of parent folder or null if it should be created at root
                   example: null
+                  format: int64
             examples:
               createInWorkspace:
                 summary: Create folder in workspace (workspaceId in query)
-                description: |-
-                  The web client supplies the workspace context via the `workspaceId` query parameter.
+                description: >-
+                  The web client supplies the workspace context via the
+                  `workspaceId` query parameter.
+
                   Example request: `POST /folders?workspaceId=1874`.
                 value:
                   name: New Folder
                   parentId: null
       responses:
-        '200':
+        "200":
           description: Folder created
           content:
             application/json:
@@ -2449,27 +2544,27 @@ paths:
                     type: string
                     example: success
                   folder:
-                    $ref: '#/components/schemas/FileEntry'
-        '401':
-          $ref: '#/components/responses/401-Response'
-        '403':
-          $ref: '#/components/responses/403-Response'
-        '422':
+                    $ref: "#/components/schemas/FileEntry"
+        "401":
+          $ref: "#/components/responses/401-Response"
+        "403":
+          $ref: "#/components/responses/403-Response"
+        "422":
           description: Invalid data specified
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ValidationError'
+                $ref: "#/components/schemas/ValidationError"
   /file-entries/move:
     post:
       tags:
-        - Files and Folders
+        - Drive
       summary: Move specified entries to a different folder
       operationId: entriesMove
       parameters:
-        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: "#/components/parameters/WorkspaceId"
       responses:
-        '200':
+        "200":
           description: File entries moved successfully
           content:
             application/json:
@@ -2482,17 +2577,17 @@ paths:
                   entries:
                     type: array
                     items:
-                      $ref: '#/components/schemas/FileEntry'
-        '401':
-          $ref: '#/components/responses/401-Response'
-        '403':
-          $ref: '#/components/responses/403-Response'
-        '422':
+                      $ref: "#/components/schemas/FileEntry"
+        "401":
+          $ref: "#/components/responses/401-Response"
+        "403":
+          $ref: "#/components/responses/403-Response"
+        "422":
           description: Invalid data specified
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ValidationError'
+                $ref: "#/components/schemas/ValidationError"
       requestBody:
         content:
           application/json:
@@ -2517,27 +2612,28 @@ paths:
                   type: integer
                   format: int64
                   nullable: true
-                  description: Optional workspace context (web client may send this in addition to query parameter).
+                  description: Optional workspace context (web client may send this in addition to
+                    query parameter).
                   example: 1873
             examples:
               moveInWorkspace:
                 summary: Move within workspace (workspaceId in query and body)
-                description: |-
-                  HAR example request: `POST /file-entries/move?workspaceId=1873`.
+                description: "HAR example request: `POST /file-entries/move?workspaceId=1873`."
                 value:
                   destinationId: null
-                  entryIds: [487426818]
+                  entryIds:
+                    - 487426818
                   workspaceId: 1873
   /file-entries/duplicate:
     post:
       tags:
-        - Files and Folders
+        - Drive
       summary: Duplicate specified entries
       operationId: entriesCopy
       parameters:
-        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: "#/components/parameters/WorkspaceId"
       responses:
-        '200':
+        "200":
           description: File entries duplicated successfully
           content:
             application/json:
@@ -2550,17 +2646,17 @@ paths:
                   entries:
                     type: array
                     items:
-                      $ref: '#/components/schemas/FileEntry'
-        '401':
-          $ref: '#/components/responses/401-Response'
-        '403':
-          $ref: '#/components/responses/403-Response'
-        '422':
+                      $ref: "#/components/schemas/FileEntry"
+        "401":
+          $ref: "#/components/responses/401-Response"
+        "403":
+          $ref: "#/components/responses/403-Response"
+        "422":
           description: Invalid data specified
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ValidationError'
+                $ref: "#/components/schemas/ValidationError"
       requestBody:
         content:
           application/json:
@@ -2591,11 +2687,12 @@ paths:
               duplicateDefault:
                 summary: Duplicate in default workspace
                 value:
-                  entryIds: [486936948]
+                  entryIds:
+                    - 486936948
   /file-entries/restore:
     post:
       tags:
-        - Files and Folders
+        - Drive
       summary: Restore file entries from trash to original folder
       operationId: entriesRestore
       requestBody:
@@ -2612,9 +2709,9 @@ paths:
                   type: array
                   items:
                     type: integer
-                    format: 'int32'
+                    format: int32
       responses:
-        '200':
+        "200":
           description: successful operation
           content:
             application/json:
@@ -2624,26 +2721,27 @@ paths:
                   status:
                     type: string
                     example: success
-        '401':
-          $ref: '#/components/responses/401-Response'
-        '403':
-          $ref: '#/components/responses/403-Response'
-        '422':
+        "401":
+          $ref: "#/components/responses/401-Response"
+        "403":
+          $ref: "#/components/responses/403-Response"
+        "422":
           description: Invalid data specified
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ValidationError'
-
+                $ref: "#/components/schemas/ValidationError"
   /file-entries/{entryId}/extract:
     post:
       tags:
-        - Files and Folders
+        - Drive
       summary: Extract a ZIP archive
       operationId: extractArchive
-      description: |
+      description: >
         Extracts the contents of a ZIP archive to the specified parent folder.
-        The archive must be a valid ZIP file. If a password is provided, it will be used to decrypt password-protected archives.
+
+        The archive must be a valid ZIP file. If a password is provided, it will
+        be used to decrypt password-protected archives.
       parameters:
         - in: path
           name: entryId
@@ -2651,7 +2749,7 @@ paths:
             type: integer
           required: true
           description: ID of the ZIP file entry to extract
-        - $ref: '#/components/parameters/WorkspaceId'
+        - $ref: "#/components/parameters/WorkspaceId"
       requestBody:
         required: true
         content:
@@ -2663,12 +2761,15 @@ paths:
               properties:
                 parentId:
                   type: integer
-                  description: ID of the folder where extracted files should be placed. The web client uses `0` for root.
+                  description: ID of the folder where extracted files should be placed. The web
+                    client uses `0` for root.
                   example: 486487814
+                  format: int64
                 password:
                   type: string
                   nullable: true
-                  description: Password for encrypted ZIP archives. Pass null for unencrypted archives.
+                  description: Password for encrypted ZIP archives. Pass null for unencrypted
+                    archives.
                   example: null
             examples:
               extractToFolder:
@@ -2680,9 +2781,9 @@ paths:
                 summary: Extract password-protected archive
                 value:
                   parentId: 486487814
-                  password: 'secretpassword'
+                  password: secretpassword
       responses:
-        '200':
+        "200":
           description: Archive extracted successfully
           content:
             application/json:
@@ -2695,21 +2796,20 @@ paths:
                   status:
                     type: string
                     example: success
-        '401':
-          $ref: '#/components/responses/401-Response'
-        '403':
-          $ref: '#/components/responses/403-Response'
-        '422':
+        "401":
+          $ref: "#/components/responses/401-Response"
+        "403":
+          $ref: "#/components/responses/403-Response"
+        "422":
           description: Invalid archive or extraction failed
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ValidationError'
-
+                $ref: "#/components/schemas/ValidationError"
   /file-entries/{entryId}/share:
     post:
       tags:
-        - Sharing
+        - Shares
       summary: Share file or folder with specified users
       operationId: shareEntry
       parameters:
@@ -2740,7 +2840,7 @@ paths:
                       - edit
                       - download
       responses:
-        '200':
+        "200":
           description: Shared file entry successfully
           content:
             application/json:
@@ -2753,21 +2853,21 @@ paths:
                   users:
                     type: array
                     items:
-                      $ref: '#/components/schemas/User'
-        '401':
-          $ref: '#/components/responses/401-Response'
-        '403':
-          $ref: '#/components/responses/403-Response'
-        '422':
+                      $ref: "#/components/schemas/User"
+        "401":
+          $ref: "#/components/responses/401-Response"
+        "403":
+          $ref: "#/components/responses/403-Response"
+        "422":
           description: Invalid data specified
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ValidationError'
+                $ref: "#/components/schemas/ValidationError"
   /file-entries/{entryId}/change-permissions:
     put:
       tags:
-        - Sharing
+        - Shares
       summary: Change permissions user has for shared entries
       operationId: changePermissions
       parameters:
@@ -2794,7 +2894,7 @@ paths:
                       - edit
                       - download
       responses:
-        '200':
+        "200":
           description: Changed permissions successfully
           content:
             application/json:
@@ -2807,21 +2907,21 @@ paths:
                   users:
                     type: array
                     items:
-                      $ref: '#/components/schemas/User'
-        '401':
-          $ref: '#/components/responses/401-Response'
-        '403':
-          $ref: '#/components/responses/403-Response'
-        '422':
+                      $ref: "#/components/schemas/User"
+        "401":
+          $ref: "#/components/responses/401-Response"
+        "403":
+          $ref: "#/components/responses/403-Response"
+        "422":
           description: Invalid data specified
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ValidationError'
+                $ref: "#/components/schemas/ValidationError"
   /file-entries/{entryId}/unshare:
     post:
       tags:
-        - Sharing
+        - Shares
       summary: Unshare file or folder with specified user
       operationId: unshareEntry
       parameters:
@@ -2841,7 +2941,7 @@ paths:
                 userId:
                   type: integer
       responses:
-        '200':
+        "200":
           description: Unshared file entry successfully
           content:
             application/json:
@@ -2854,22 +2954,21 @@ paths:
                   users:
                     type: array
                     items:
-                      $ref: '#/components/schemas/User'
-        '401':
-          $ref: '#/components/responses/401-Response'
-        '403':
-          $ref: '#/components/responses/403-Response'
-        '422':
+                      $ref: "#/components/schemas/User"
+        "401":
+          $ref: "#/components/responses/401-Response"
+        "403":
+          $ref: "#/components/responses/403-Response"
+        "422":
           description: Invalid data specified
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ValidationError'
-
+                $ref: "#/components/schemas/ValidationError"
   /file-entries/star:
     post:
       tags:
-        - Starring
+        - Drive
       summary: Mark specified entries as starred
       operationId: starEntries
       requestBody:
@@ -2884,7 +2983,7 @@ paths:
                   items:
                     type: integer
       responses:
-        '200':
+        "200":
           description: Marked as starred successfully
           content:
             application/json:
@@ -2895,21 +2994,21 @@ paths:
                     type: string
                     example: success
                   tag:
-                    $ref: '#/components/schemas/Tag'
-        '401':
-          $ref: '#/components/responses/401-Response'
-        '403':
-          $ref: '#/components/responses/403-Response'
-        '422':
+                    $ref: "#/components/schemas/Tag"
+        "401":
+          $ref: "#/components/responses/401-Response"
+        "403":
+          $ref: "#/components/responses/403-Response"
+        "422":
           description: Invalid data specified
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ValidationError'
+                $ref: "#/components/schemas/ValidationError"
   /file-entries/unstar:
     post:
       tags:
-        - Starring
+        - Drive
       summary: Unmark specified entries as starred
       operationId: unstarEntries
       requestBody:
@@ -2924,7 +3023,7 @@ paths:
                   items:
                     type: integer
       responses:
-        '200':
+        "200":
           description: Unmarked as starred successfully
           content:
             application/json:
@@ -2935,55 +3034,57 @@ paths:
                     type: string
                     example: success
                   tag:
-                    $ref: '#/components/schemas/Tag'
-        '401':
-          $ref: '#/components/responses/401-Response'
-        '403':
-          $ref: '#/components/responses/403-Response'
-        '422':
+                    $ref: "#/components/schemas/Tag"
+        "401":
+          $ref: "#/components/responses/401-Response"
+        "403":
+          $ref: "#/components/responses/403-Response"
+        "422":
           description: Invalid data specified
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ValidationError'
-
+                $ref: "#/components/schemas/ValidationError"
   /file-entries/{entryId}/shareable-link:
     get:
       tags:
-        - Shareable Links
+        - Shares
       summary: Retrieve shareable link for specified entry
       operationId: getShareableLink
       parameters:
         - name: entryId
           in: path
-          description: ID or hash of entry for which to get shareable link
+          description: Numeric file entry ID (the entry hash is NOT accepted; returns 404)
           required: true
           schema:
             type: integer
             format: int64
             minimum: 1
       responses:
-        '200':
+        "200":
           description: successful operation
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Shareable-Link-Response'
-        '401':
-          $ref: '#/components/responses/401-Response'
-        '403':
-          $ref: '#/components/responses/403-Response'
-        '404':
+                $ref: "#/components/schemas/Shareable-Link-Response"
+        "401":
+          $ref: "#/components/responses/401-Response"
+        "403":
+          $ref: "#/components/responses/403-Response"
+        "404":
           description: File entry or shareable link not found
+      description: Returns the entry's NEWEST link, or 404 when it has none. There is
+        no endpoint listing every link of the account; use
+        /track/{entryId}/links per entry.
     post:
       tags:
-        - Shareable Links
+        - Shares
       summary: Create new shareable link for specified entry
       operationId: createShareableLink
       parameters:
         - name: entryId
           in: path
-          description: ID or hash of entry for which to get shareable link
+          description: Numeric file entry ID (the entry hash is NOT accepted)
           required: true
           schema:
             type: integer
@@ -2994,21 +3095,23 @@ paths:
           application/json:
             schema:
               type: object
+              description: Request keys are camelCase. snake_case keys (allow_download,
+                expires_at) are silently ignored. Response keys are snake_case.
               properties:
                 password:
                   type: string
-                  example: 'new password'
-                expires_at:
+                  description: Optional link password
+                expiresAt:
                   type: string
-                  description: '2021-03-06T17:34:00.000000Z'
-                allow_edit:
+                  format: date-time
+                  nullable: true
+                  example: 2026-12-31T00:00:00.000000Z
+                allowEdit:
                   type: boolean
-                  example: false
-                allow_download:
+                allowDownload:
                   type: boolean
-                  example: false
       responses:
-        '200':
+        "200":
           description: Shareable link created
           content:
             application/json:
@@ -3019,20 +3122,35 @@ paths:
                     type: string
                     example: success
                   link:
-                    $ref: '#/components/schemas/ShareableLink'
-        '401':
-          $ref: '#/components/responses/401-Response'
-        '403':
-          $ref: '#/components/responses/403-Response'
-        '422':
+                    $ref: "#/components/schemas/ShareableLink"
+        "401":
+          $ref: "#/components/responses/401-Response"
+        "403":
+          $ref: "#/components/responses/403-Response"
+        "422":
           description: Invalid data specified
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ValidationError'
+                $ref: "#/components/schemas/ValidationError"
+      description: >
+        Creates a link (returns the existing one if the entry already has a
+        link). `?forceNew=1` adds another link with its own hash (per-recipient
+        links).
+
+        Body keys are camelCase (allowDownload, expiresAt, password,
+        notifyOnView, requireEmail); snake_case keys are silently ignored. Do
+        not rely on expiresAt/password
+
+        being applied at creation: set them with PUT
+        /shareable-links/by-id/{linkId}/options and read the link back. A folder
+        with a `request` object becomes a file request.
+
+        Public URL is https://dri.me/{hash}, which answers 301 to
+        app.drime.cloud/drive/s/{hash}.
     put:
       tags:
-        - Shareable Links
+        - Shares
       summary: Update shareable link details
       operationId: updateShareableLink
       parameters:
@@ -3051,10 +3169,10 @@ paths:
               properties:
                 password:
                   type: string
-                  example: 'new password'
+                  example: new password
                 expiresAt:
                   type: string
-                  description: '2021-03-06T17:34:00.000000Z'
+                  description: 2021-03-06T17:34:00.000000Z
                 allowEdit:
                   type: boolean
                   example: false
@@ -3062,7 +3180,7 @@ paths:
                   type: boolean
                   example: false
       responses:
-        '200':
+        "200":
           description: Shareable link updated
           content:
             application/json:
@@ -3073,23 +3191,27 @@ paths:
                     type: string
                     example: success
                   link:
-                    $ref: '#/components/schemas/ShareableLink'
-        '401':
-          $ref: '#/components/responses/401-Response'
-        '403':
-          $ref: '#/components/responses/403-Response'
-        '404':
+                    $ref: "#/components/schemas/ShareableLink"
+        "401":
+          $ref: "#/components/responses/401-Response"
+        "403":
+          $ref: "#/components/responses/403-Response"
+        "404":
           description: Shareable link not found
-        '422':
+        "422":
           description: Invalid data specified
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ValidationError'
+                $ref: "#/components/schemas/ValidationError"
+      description: >
+        Replaces the link options. Keys are camelCase. Omitted fields are reset
 
+        (e.g. sending only allowDownload clears expiresAt). Send every option
+        you want to keep.
     delete:
       tags:
-        - Shareable Links
+        - Shares
       summary: Delete shareable link by ID
       operationId: deleteShareableLink
       parameters:
@@ -3101,7 +3223,7 @@ paths:
             format: int64
             minimum: 1
       responses:
-        '200':
+        "200":
           description: Shareable link deleted
           content:
             application/json:
@@ -3111,28 +3233,26 @@ paths:
                   status:
                     type: string
                     example: success
-        '401':
-          $ref: '#/components/responses/401-Response'
-        '403':
-          $ref: '#/components/responses/403-Response'
-        '404':
+        "401":
+          $ref: "#/components/responses/401-Response"
+        "403":
+          $ref: "#/components/responses/403-Response"
+        "404":
           description: Shareable link not found
-        '422':
+        "422":
           description: Invalid data specified
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ValidationError'
-
-
+                $ref: "#/components/schemas/ValidationError"
   /folders/{folderId}/count:
     get:
       tags:
-        - Files and Folders
+        - Drive
       summary: Get count of items in a folder
       operationId: getFolderCount
       parameters:
-        - $ref: '#/components/parameters/XSRFToken'
+        - $ref: "#/components/parameters/XSRFToken"
         - name: folderId
           in: path
           required: true
@@ -3140,7 +3260,7 @@ paths:
             type: integer
           description: ID of the folder
       responses:
-        '200':
+        "200":
           description: Successfully retrieved folder count
           content:
             application/json:
@@ -3150,30 +3270,32 @@ paths:
                   count:
                     type: integer
                     example: 16
-        '401':
-          $ref: '#/components/responses/401-Response'
-        '403':
-          $ref: '#/components/responses/403-Response'
-        '404':
+                  status:
+                    type: string
+                    example: success
+        "401":
+          $ref: "#/components/responses/401-Response"
+        "403":
+          $ref: "#/components/responses/403-Response"
+        "404":
           description: Folder not found
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MessageError'
+                $ref: "#/components/schemas/MessageError"
               examples:
                 notFound:
                   summary: Folder not found
                   value:
-                    message: 'No query results for model [App\\Folder] 111344'
-
+                    message: No query results for model [App\\Folder] 111344
   /folders/{folderHash}/path:
     get:
       tags:
-        - Files and Folders
+        - Drive
       summary: Get folder path hierarchy
       operationId: getFolderPath
       parameters:
-        - $ref: '#/components/parameters/XSRFToken'
+        - $ref: "#/components/parameters/XSRFToken"
         - name: folderHash
           in: path
           required: true
@@ -3186,7 +3308,7 @@ paths:
             type: integer
           description: Optional vault ID for encrypted folders
       responses:
-        '200':
+        "200":
           description: Successfully retrieved folder path
           content:
             application/json:
@@ -3196,7 +3318,7 @@ paths:
                   path:
                     type: array
                     items:
-                      $ref: '#/components/schemas/FileEntry'
+                      $ref: "#/components/schemas/FileEntry"
                   status:
                     type: string
                     example: success
@@ -3211,7 +3333,7 @@ paths:
                       - id: 111344
                         name: folder
                         type: folder
-                        path: '111344'
+                        path: "111344"
                         is_encrypted: 1
                         vault_id: 993
                         owner_id: 15843
@@ -3225,15 +3347,14 @@ paths:
                         tags: []
                     status: success
                     seo: null
-        '401':
-          $ref: '#/components/responses/401-Response'
-        '403':
-          $ref: '#/components/responses/403-Response'
-
+        "401":
+          $ref: "#/components/responses/401-Response"
+        "403":
+          $ref: "#/components/responses/403-Response"
   /notifications:
     get:
       tags:
-        - User & Workspaces
+        - Account
       summary: Get user notifications
       operationId: getNotifications
       parameters:
@@ -3250,7 +3371,7 @@ paths:
             default: 1
           description: Page number to retrieve
       responses:
-        '200':
+        "200":
           description: Successfully retrieved notifications
           content:
             application/json:
@@ -3282,9 +3403,8 @@ paths:
                         type: integer
                       total:
                         type: integer
-        '401':
-          $ref: '#/components/responses/401-Response'
-
+        "401":
+          $ref: "#/components/responses/401-Response"
   /vault:
     get:
       tags:
@@ -3292,9 +3412,9 @@ paths:
       summary: Get user vault information
       operationId: getVault
       parameters:
-        - $ref: '#/components/parameters/XSRFToken'
+        - $ref: "#/components/parameters/XSRFToken"
       responses:
-        '200':
+        "200":
           description: Successfully retrieved vault information
           content:
             application/json:
@@ -3321,12 +3441,15 @@ paths:
                         type: string
                       updated_at:
                         type: string
+                    nullable: true
                   status:
                     type: string
                     example: success
                   seo:
                     type: object
                     nullable: true
+                  onboarded:
+                    type: boolean
               examples:
                 vaultInfo:
                   summary: Vault metadata
@@ -3337,38 +3460,41 @@ paths:
                       salt: aqtS3SdP/4pgWlGsDewDMw==
                       check: YYx1WHsVEwqROOwEzgnXU7fkoyCTVASPkVpVkg==
                       iv: VE/FW/XvPwQ2fTB5
-                      created_at: '2025-12-18T16:09:13.000000Z'
-                      updated_at: '2025-12-18T16:09:13.000000Z'
+                      created_at: 2025-12-18T16:09:13.000000Z
+                      updated_at: 2025-12-18T16:09:13.000000Z
                     status: success
                     seo: null
-        '401':
-          $ref: '#/components/responses/401-Response'
-
+        "401":
+          $ref: "#/components/responses/401-Response"
   /vault/create:
     post:
       tags:
         - Vault
       summary: Create or initialize vault
-      description: |
-        Initializes the user's vault. The exact request payload was not captured in the provided HAR files.
-        Web clients typically use CSRF protection and may rely on session cookies.
+      description: >
+        Initializes the user's vault. The exact request payload was not captured
+        in the provided HAR files.
+
+        Web clients typically use CSRF protection and may rely on session
+        cookies.
       operationId: createVault
       parameters:
-        - $ref: '#/components/parameters/XSRFToken'
+        - $ref: "#/components/parameters/XSRFToken"
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              description: Vault creation payload (not observed in HAR; fields are best-effort guesses)
+              description: Vault creation payload (not observed in HAR; fields are best-effort
+                guesses)
               properties:
                 password:
                   type: string
                   format: password
                   description: Vault password/passphrase.
       responses:
-        '200':
+        "200":
           description: Vault created
           content:
             application/json:
@@ -3381,11 +3507,10 @@ paths:
                   vault:
                     type: object
                     nullable: true
-        '401':
-          $ref: '#/components/responses/401-Response'
-        '422':
-          $ref: '#/components/responses/422-Response'
-
+        "401":
+          $ref: "#/components/responses/401-Response"
+        "422":
+          $ref: "#/components/responses/422-Response"
   /vault/file-entries:
     get:
       tags:
@@ -3393,25 +3518,30 @@ paths:
       summary: Get vault file entries
       operationId: getVaultFileEntries
       parameters:
-        - $ref: '#/components/parameters/XSRFToken'
+        - $ref: "#/components/parameters/XSRFToken"
         - name: pageId
           in: query
-          description: Cursor/group id used by the web client. Observed values include "0" and folder-hash-like strings.
+          description: Cursor/group id used by the web client. Observed values include "0"
+            and folder-hash-like strings.
           schema:
             type: string
-            default: '0'
+            default: "0"
         - name: folderId
           in: query
-          description: Folder identifier used by the web client. Observed values include "0" and folder-hash-like strings.
+          description: Folder identifier used by the web client. Observed values include
+            "0" and folder-hash-like strings.
           schema:
             type: string
-            default: '0'
+            default: "0"
         - name: backup
           in: query
-          description: Include backup files. Use `0` for non-backup files, `1` for backup files.
+          description: Include backup files. Use `0` for non-backup files, `1` for backup
+            files.
           schema:
             type: integer
-            enum: [0, 1]
+            enum:
+              - 0
+              - 1
             default: 0
         - name: orderBy
           in: query
@@ -3424,7 +3554,9 @@ paths:
           description: Order direction
           schema:
             type: string
-            enum: [asc, desc]
+            enum:
+              - asc
+              - desc
             default: desc
         - name: page
           in: query
@@ -3434,12 +3566,12 @@ paths:
             default: 1
             minimum: 1
       responses:
-        '200':
+        "200":
           description: Successfully retrieved vault entries
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/VaultFileEntriesResponse'
+                $ref: "#/components/schemas/VaultFileEntriesResponse"
               examples:
                 emptyListing:
                   summary: Empty vault listing (root)
@@ -3447,33 +3579,32 @@ paths:
                     pagination:
                       current_page: 1
                       data: []
-                      first_page_url: '/?page=1'
+                      first_page_url: /?page=1
                       from: null
                       last_page: 1
-                      last_page_url: '/?page=1'
+                      last_page_url: /?page=1
                       links:
                         - url: null
                           label: pagination.previous
                           active: false
-                        - url: '/?page=1'
-                          label: '1'
+                        - url: /?page=1
+                          label: "1"
                           active: true
                         - url: null
                           label: pagination.next
                           active: false
                       next_page_url: null
-                      path: '/'
+                      path: /
                       per_page: 1
                       prev_page_url: null
                       to: null
                       total: 0
                     status: success
                     seo: null
-        '401':
-          $ref: '#/components/responses/401-Response'
-        '403':
-          $ref: '#/components/responses/403-Response'
-
+        "401":
+          $ref: "#/components/responses/401-Response"
+        "403":
+          $ref: "#/components/responses/403-Response"
   /vault/entries:
     get:
       tags:
@@ -3483,24 +3614,26 @@ paths:
       deprecated: true
       operationId: getVaultFileEntriesLegacy
       parameters:
-        - $ref: '#/components/parameters/XSRFToken'
+        - $ref: "#/components/parameters/XSRFToken"
         - name: pageId
           in: query
           schema:
             type: string
-            default: '0'
+            default: "0"
           description: Cursor/group id used by the web client.
         - name: folderId
           in: query
           schema:
             type: string
-            default: '0'
+            default: "0"
           description: Folder identifier used by the web client.
         - name: backup
           in: query
           schema:
             type: integer
-            enum: [0, 1]
+            enum:
+              - 0
+              - 1
             default: 0
           description: Include backup files
         - name: orderBy
@@ -3513,7 +3646,9 @@ paths:
           in: query
           schema:
             type: string
-            enum: [asc, desc]
+            enum:
+              - asc
+              - desc
             default: desc
           description: Order direction
         - name: page
@@ -3523,17 +3658,16 @@ paths:
             default: 1
           description: Page number
       responses:
-        '200':
+        "200":
           description: Successfully retrieved vault entries
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/VaultFileEntriesResponse'
-        '401':
-          $ref: '#/components/responses/401-Response'
-        '403':
-          $ref: '#/components/responses/403-Response'
-
+                $ref: "#/components/schemas/VaultFileEntriesResponse"
+        "401":
+          $ref: "#/components/responses/401-Response"
+        "403":
+          $ref: "#/components/responses/403-Response"
   /vault/file-entries/move:
     post:
       tags:
@@ -3541,26 +3675,27 @@ paths:
       summary: Move vault entries to another folder
       operationId: moveVaultFileEntries
       parameters:
-        - $ref: '#/components/parameters/XSRFToken'
+        - $ref: "#/components/parameters/XSRFToken"
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/VaultMoveRequest'
+              $ref: "#/components/schemas/VaultMoveRequest"
             examples:
               moveSingle:
                 summary: Move one entry
                 value:
                   destinationId: 111347
-                  entryIds: [111346]
+                  entryIds:
+                    - 111346
       responses:
-        '200':
+        "200":
           description: Vault entries moved successfully
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/VaultMoveResponse'
+                $ref: "#/components/schemas/VaultMoveResponse"
               examples:
                 moved:
                   summary: Move response
@@ -3578,13 +3713,12 @@ paths:
                       hash: MTExMzQ3fHBhZA
                       url: null
                     status: success
-        '401':
-          $ref: '#/components/responses/401-Response'
-        '403':
-          $ref: '#/components/responses/403-Response'
-        '422':
-          $ref: '#/components/responses/422-Response'
-
+        "401":
+          $ref: "#/components/responses/401-Response"
+        "403":
+          $ref: "#/components/responses/403-Response"
+        "422":
+          $ref: "#/components/responses/422-Response"
   /vault/delete-entries:
     post:
       tags:
@@ -3592,37 +3726,37 @@ paths:
       summary: Delete vault entries
       operationId: deleteVaultEntries
       parameters:
-        - $ref: '#/components/parameters/XSRFToken'
+        - $ref: "#/components/parameters/XSRFToken"
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/VaultDeleteEntriesRequest'
+              $ref: "#/components/schemas/VaultDeleteEntriesRequest"
             examples:
               deleteForever:
                 summary: Permanently delete a vault entry
                 value:
-                  entryIds: [111344]
+                  entryIds:
+                    - 111344
                   deleteForever: true
       responses:
-        '200':
+        "200":
           description: Vault entries deleted successfully
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/GenericSuccessResponse'
+                $ref: "#/components/schemas/GenericSuccessResponse"
               examples:
                 success:
                   value:
                     status: success
-        '401':
-          $ref: '#/components/responses/401-Response'
-        '403':
-          $ref: '#/components/responses/403-Response'
-        '422':
-          $ref: '#/components/responses/422-Response'
-
+        "401":
+          $ref: "#/components/responses/401-Response"
+        "403":
+          $ref: "#/components/responses/403-Response"
+        "422":
+          $ref: "#/components/responses/422-Response"
   /vault/entries/download/{entryId}:
     get:
       tags:
@@ -3633,7 +3767,7 @@ paths:
         The returned `download_url` points to the regular download endpoint.
       operationId: getVaultEntryDownload
       parameters:
-        - $ref: '#/components/parameters/XSRFToken'
+        - $ref: "#/components/parameters/XSRFToken"
         - name: entryId
           in: path
           required: true
@@ -3643,12 +3777,12 @@ paths:
             minimum: 1
           description: Numeric ID of the vault entry
       responses:
-        '200':
+        "200":
           description: Download information retrieved
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/VaultDownloadResponse'
+                $ref: "#/components/schemas/VaultDownloadResponse"
               examples:
                 fileDownload:
                   summary: Download info for a file entry
@@ -3662,13 +3796,12 @@ paths:
                         iv: WgMf4hizsWEJi3Wm
                     status: success
                     seo: null
-        '401':
-          $ref: '#/components/responses/401-Response'
-        '403':
-          $ref: '#/components/responses/403-Response'
-        '404':
-          $ref: '#/components/responses/404-Response'
-
+        "401":
+          $ref: "#/components/responses/401-Response"
+        "403":
+          $ref: "#/components/responses/403-Response"
+        "404":
+          $ref: "#/components/responses/404-Response"
   /vault/{entryId}:
     put:
       tags:
@@ -3676,7 +3809,7 @@ paths:
       summary: Update a vault entry
       operationId: updateVaultEntry
       parameters:
-        - $ref: '#/components/parameters/XSRFToken'
+        - $ref: "#/components/parameters/XSRFToken"
         - name: entryId
           in: path
           required: true
@@ -3690,30 +3823,31 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/VaultEntryUpdateRequest'
+              $ref: "#/components/schemas/VaultEntryUpdateRequest"
       responses:
-        '200':
+        "200":
           description: Vault entry updated
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/VaultEntryUpdateResponse'
-        '401':
-          $ref: '#/components/responses/401-Response'
-        '403':
-          $ref: '#/components/responses/403-Response'
-        '422':
-          $ref: '#/components/responses/422-Response'
+                $ref: "#/components/schemas/VaultEntryUpdateResponse"
+        "401":
+          $ref: "#/components/responses/401-Response"
+        "403":
+          $ref: "#/components/responses/403-Response"
+        "422":
+          $ref: "#/components/responses/422-Response"
     post:
       tags:
         - Vault
       summary: Update a vault entry (method override)
-      description: |
-        Web clients may send `POST /vault/{entryId}?_method=PUT` with `x-http-method-override: PUT`.
+      description: >
+        Web clients may send `POST /vault/{entryId}?_method=PUT` with
+        `x-http-method-override: PUT`.
       operationId: updateVaultEntryMethodOverride
       parameters:
-        - $ref: '#/components/parameters/XSRFToken'
-        - $ref: '#/components/parameters/XHTTPMethodOverride'
+        - $ref: "#/components/parameters/XSRFToken"
+        - $ref: "#/components/parameters/XHTTPMethodOverride"
         - name: entryId
           in: path
           required: true
@@ -3726,13 +3860,14 @@ paths:
           required: true
           schema:
             type: string
-            enum: [PUT]
+            enum:
+              - PUT
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/VaultEntryUpdateRequest'
+              $ref: "#/components/schemas/VaultEntryUpdateRequest"
             examples:
               rename:
                 summary: Rename a vault entry
@@ -3740,12 +3875,12 @@ paths:
                   name: Scan 18 Dec 2025 at 14.3.pdf
                   initialName: Scan 18 Dec 2025 at 14.35.pdf
       responses:
-        '200':
+        "200":
           description: Vault entry updated
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/VaultEntryUpdateResponse'
+                $ref: "#/components/schemas/VaultEntryUpdateResponse"
               examples:
                 renamed:
                   summary: Rename response
@@ -3766,63 +3901,49 @@ paths:
                       url: api/v1/file-entries/111345
                       users: []
                     status: success
-        '401':
-          $ref: '#/components/responses/401-Response'
-        '403':
-          $ref: '#/components/responses/403-Response'
-        '422':
-          $ref: '#/components/responses/422-Response'
-
+        "401":
+          $ref: "#/components/responses/401-Response"
+        "403":
+          $ref: "#/components/responses/403-Response"
+        "422":
+          $ref: "#/components/responses/422-Response"
   /track/infos/{id}:
     get:
       tags:
         - Tracking
-      summary: Get tracking information for a sent file
+      summary: Is a file tracked (Send & Track)
       operationId: getTrackInfo
-      description: |
-        Get detailed tracking information for files shared via the Send & Track feature.
-        Shows who accessed the file, when, and from where.
+      description: >
+        Returns whether tracking is enabled for a file entry. Per-view events
+        are listed by
+
+        GET /track/{entryId}/links and GET /track/all.
       parameters:
         - name: id
           in: path
           required: true
           schema:
             type: integer
-          description: ID of the tracking info
+          description: File entry ID
       responses:
-        '200':
+        "200":
           description: Successfully retrieved tracking info
           content:
             application/json:
               schema:
                 type: object
                 properties:
-                  id:
-                    type: integer
-                  file_entry_id:
-                    type: integer
-                  views:
-                    type: array
-                    items:
-                      type: object
-                      properties:
-                        ip:
-                          type: string
-                          example: 192.168.1.1
-                        user_agent:
-                          type: string
-                        viewed_at:
-                          type: string
-                          example: '2021-02-23T14:42:38.000000Z'
-                  created_at:
+                  isTracked:
+                    type: boolean
+                  isLimited:
+                    type: boolean
+                  status:
                     type: string
-                  updated_at:
-                    type: string
-        '401':
-          $ref: '#/components/responses/401-Response'
-        '404':
-          $ref: '#/components/responses/404-Response'
-
+                    example: success
+        "401":
+          $ref: "#/components/responses/401-Response"
+        "404":
+          $ref: "#/components/responses/404-Response"
   /track/setTracked:
     post:
       tags:
@@ -3833,7 +3954,7 @@ paths:
         Enables or disables tracking for a file entry.
         Observed as `POST /track/setTracked` from the Drive UI.
       parameters:
-        - $ref: '#/components/parameters/XSRFToken'
+        - $ref: "#/components/parameters/XSRFToken"
       requestBody:
         required: true
         content:
@@ -3855,7 +3976,7 @@ paths:
                   file_id: 487159699
                   tracked: true
       responses:
-        '200':
+        "200":
           description: Tracking status updated
           content:
             application/json:
@@ -3873,11 +3994,10 @@ paths:
                   value:
                     updated: true
                     status: success
-        '401':
-          $ref: '#/components/responses/401-Response'
-        '422':
-          $ref: '#/components/responses/422-Response'
-
+        "401":
+          $ref: "#/components/responses/401-Response"
+        "422":
+          $ref: "#/components/responses/422-Response"
   /track/all:
     get:
       tags:
@@ -3904,7 +4024,7 @@ paths:
             type: integer
             default: 15
       responses:
-        '200':
+        "200":
           description: Successfully retrieved tracked files
           content:
             application/json:
@@ -3920,105 +4040,55 @@ paths:
                       data:
                         type: array
                         items:
-                          $ref: '#/components/schemas/TrackedFile'
+                          $ref: "#/components/schemas/TrackedFile"
                       current_page:
                         type: integer
                       last_page:
                         type: integer
                       total:
                         type: integer
-        '401':
-          $ref: '#/components/responses/401-Response'
-
-  /track/infos/{entryId}:
-    get:
-      tags:
-        - Tracking
-      summary: Get detailed tracking stats for a file
-      operationId: getTrackingStats
-      parameters:
-        - name: entryId
-          in: path
-          required: true
-          schema:
-            type: integer
-            format: int64
-        - name: workspaceId
-          in: query
-          required: false
-          schema:
-            type: integer
-            format: int64
-      responses:
-        '200':
-          description: Successfully retrieved tracking stats
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  status:
-                    type: string
-                    example: success
-                  views:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/TrackingEvent'
-        '401':
-          $ref: '#/components/responses/401-Response'
-        '404':
-          description: File not found or not tracked
-
+                      per_page:
+                        type: integer
+                      from:
+                        type: integer
+                        nullable: true
+                      to:
+                        type: integer
+                        nullable: true
+                      next_page:
+                        type: integer
+                        nullable: true
+                      prev_page:
+                        type: integer
+                        nullable: true
+        "401":
+          $ref: "#/components/responses/401-Response"
 components:
   schemas:
-    TrackedFile:
+    User:
       type: object
       properties:
         id:
           type: integer
           format: int64
-        name:
+        access_token:
           type: string
-        type:
+          description: Access token that can be used to authenticate API requests for this
+            user
+        display_name:
           type: string
-        file_size:
-          type: integer
-          format: int64
-        views_number:
-          type: integer
-        dl_number:
-          type: integer
-        views:
-          type: array
-          items:
-            $ref: '#/components/schemas/TrackingEvent'
-
-    TrackingEvent:
-      type: object
-      properties:
-        id:
-          type: integer
-          format: int64
-        file_id:
-          type: integer
-          format: int64
-        ip:
+        first_name:
           type: string
-        date:
+        last_name:
           type: string
-          description: '2025-12-28 06:42:58'
-        action:
-          type: string
-          enum: [view, download]
-        location:
-          type: string
-        user_id:
-          type: integer
-          nullable: true
         email:
           type: string
-          nullable: true
-
+        created_at:
+          type: string
+          example: 2021-02-23T14:42:38.000000Z
+        updated_at:
+          type: string
+          example: 2021-02-23T14:42:38.000000Z
     Workspace:
       type: object
       properties:
@@ -4042,76 +4112,16 @@ components:
           format: int64
         created_at:
           type: string
-          example: '2024-01-15T10:30:00.000000Z'
+          example: 2024-01-15T10:30:00.000000Z
         members_count:
           type: integer
           example: 1
         currentUser:
-          $ref: '#/components/schemas/WorkspaceMember'
+          $ref: "#/components/schemas/WorkspaceMember"
         owner:
-          $ref: '#/components/schemas/WorkspaceMember'
+          $ref: "#/components/schemas/WorkspaceMember"
         updated_at:
           type: string
-    WorkspaceMember:
-      type: object
-      properties:
-        id:
-          type: integer
-          example: 15843
-        member_id:
-          type: integer
-          nullable: true
-        workspace_id:
-          type: integer
-          nullable: true
-        email:
-          type: string
-          example: 'user@example.com'
-        first_name:
-          type: string
-          nullable: true
-        last_name:
-          type: string
-          nullable: true
-        avatar:
-          type: string
-          nullable: true
-        joined_at:
-          type: string
-          nullable: true
-        display_name:
-          type: string
-          nullable: true
-        role_name:
-          type: string
-          example: 'Workspace Owner'
-        role_id:
-          type: integer
-          example: 3
-        is_owner:
-          type: boolean
-          example: true
-        model_type:
-          type: string
-          nullable: true
-        permissions:
-          type: array
-          items:
-            $ref: '#/components/schemas/WorkspacePermission'
-    WorkspacePermission:
-      type: object
-      properties:
-        id:
-          type: integer
-          format: int64
-          example: 17
-        name:
-          type: string
-          example: 'files.view'
-        restrictions:
-          type: array
-          items:
-            type: object
     WorkspaceRole:
       type: object
       properties:
@@ -4120,12 +4130,12 @@ components:
           example: 3
         name:
           type: string
-          example: 'Workspace Admin'
+          example: Workspace Admin
         description:
           type: string
         type:
           type: string
-          example: 'workspace'
+          example: workspace
     FileEntry:
       type: object
       properties:
@@ -4158,11 +4168,12 @@ components:
           example: 1
           description: Parent folder ID
         parent:
-          $ref: '#/components/schemas/FileEntry'
+          $ref: "#/components/schemas/FileEntry"
         thumbnail:
-          type: string
+          type: boolean
           example: thumbnail.png
-          description: Relative path to thumbnail image for the file (if it exists)
+          description: true when a thumbnail exists (fetch it via thumbnail_url /
+            preview). NOT a path string.
         thumbnail_id:
           type: integer
           nullable: true
@@ -4173,6 +4184,8 @@ components:
         mime:
           type: string
           example: image/png
+          nullable: true
+          description: null for folders
         url:
           type: string
           nullable: true
@@ -4181,7 +4194,8 @@ components:
         hash:
           type: string
           example: MzI2MHxwYWRkaQ
-          description: URL-safe encoded identifier used in share links and download URLs (not a content hash)
+          description: URL-safe encoded identifier used in share links and download URLs
+            (not a content hash)
         file_hash:
           type: string
           nullable: true
@@ -4189,43 +4203,39 @@ components:
           description: SHA-256 hex digest of the file content, when available
         type:
           type: string
-          enum:
-            - 'image'
-            - 'folder'
-            - 'file'
-            - 'text'
-            - 'audio'
-            - 'video'
-            - 'pdf'
+          description: file | folder | image | text | audio | video | pdf | design | ...
+            (open set; do not treat as a closed enum)
         extension:
           type: string
           nullable: true
         deleted_at:
           type: string
-          example: '2021-02-23T14:42:38.000000Z'
-          description: date entry was moved to trash (if it's in trash currently)
+          example: 2021-02-23T14:42:38.000000Z
+          description: set only for trashed entries
+          nullable: true
         created_at:
           type: string
-          example: '2021-02-23T14:42:38.000000Z'
+          example: 2021-02-23T14:42:38.000000Z
           description: date entry was uploaded
         updated_at:
           type: string
-          example: '2021-02-23T14:42:38.000000Z'
+          example: 2021-02-23T14:42:38.000000Z
           description: date entry was last modified (content, name or location changed)
         client_last_modified:
           type: integer
           nullable: true
           format: int64
           example: 1712345678000
-          description: original modification time of the file on the client machine, Unix epoch in milliseconds
+          description: original modification time of the file on the client machine, Unix
+            epoch in milliseconds
         captured_at:
           type: string
           nullable: true
-          example: '2021-02-20T09:15:00.000000Z'
+          example: 2021-02-20T09:15:00.000000Z
           description: EXIF capture date for photos and videos
         path:
           type: string
-          example: '3260/3261/3262'
+          example: 3260/3261/3262
           description: full path of parent folder IDs for this entry up to root
         disk_prefix:
           type: string
@@ -4262,7 +4272,7 @@ components:
         tags:
           type: array
           items:
-            $ref: '#/components/schemas/Tag'
+            $ref: "#/components/schemas/Tag"
         users:
           type: array
           items:
@@ -4273,30 +4283,73 @@ components:
                 format: int64
               email:
                 type: string
-                example: 'example@gmail.com'
-    User:
-      type: object
-      properties:
-        id:
+                example: example@gmail.com
+        web_file_name:
+          type: string
+          nullable: true
+        user_id:
           type: integer
           format: int64
-        access_token:
+          nullable: true
+        custom_order:
+          type: integer
+          nullable: true
+        web_url:
           type: string
-          description: Access token that can be used to authenticate API requests for this user
-        display_name:
+          nullable: true
+        blurhash:
           type: string
-        first_name:
+          nullable: true
+        thumbhash:
           type: string
-        last_name:
+          nullable: true
+        ratio:
+          type: number
+          nullable: true
+        preview_url:
           type: string
-        email:
+          nullable: true
+        editor_token:
           type: string
-        created_at:
+          nullable: true
+        preview_link_token:
           type: string
-          example: '2021-02-23T14:42:38.000000Z'
-        updated_at:
+          nullable: true
+        users_count:
+          type: integer
+        shareable_link_count:
+          type: integer
+        shareable_link:
+          type: object
+          nullable: true
+          additionalProperties: true
+          description: Newest link of the entry (same shape as ShareableLink), null when
+            none
+        thumbnail_hash:
+          type: object
+          nullable: true
+          additionalProperties: true
+        backup_read_only:
+          type: boolean
+    ValidationError:
+      type: object
+      description: Validation error response
+      properties:
+        status:
           type: string
-          example: '2021-02-23T14:42:38.000000Z'
+          example: error
+        message:
+          type: string
+          example: Reason for the error
+        errors:
+          type: object
+          properties:
+            some_data_1:
+              type: string
+              example: Error message for data 1
+            some_data_2:
+              type: string
+              example: Error message for data 2
     Tag:
       type: object
       properties:
@@ -4307,6 +4360,33 @@ components:
           type: string
       xml:
         name: Tag
+    Shareable-Link-Response:
+      type: object
+      properties:
+        status:
+          type: string
+          example: success
+        link:
+          $ref: "#/components/schemas/ShareableLink"
+        folderChildren:
+          description: If link is for folder, this will list immediate children of that
+            folder
+          type: array
+          items:
+            $ref: "#/components/schemas/FileEntry"
+        errors:
+          type: object
+          properties:
+            some_data_1:
+              type: string
+              example: Error message for data 1
+            some_data_2:
+              type: string
+              example: Error message for data 2
+        workspaceSharing:
+          type: object
+          nullable: true
+          description: Workspace-sharing info for the entry (shape undocumented)
     ShareableLink:
       type: object
       properties:
@@ -4320,7 +4400,8 @@ components:
         password:
           type: string
           example: $2y$10$BI8kz6zFeB0CA0P425eMSe7KJcm8OKjWijHTQrRP.cjqRtynMq4Sy
-          description: Passwords are hashed, so this will not match the password that was entered in plain text
+          description: bcrypt hash; null = no password
+          nullable: true
         user_id:
           type: integer
           format: int64
@@ -4330,82 +4411,196 @@ components:
           format: int64
           description: ID of file entry this link is attached to
         entry:
-          $ref: '#/components/schemas/FileEntry'
+          $ref: "#/components/schemas/FileEntry"
         expires_at:
           type: string
-          example: '2021-03-06T17:34:00.000000Z'
+          example: 2021-03-06T17:34:00.000000Z
+          nullable: true
         allow_edit:
           type: boolean
           example: false
         allow_download:
           type: boolean
           example: false
-    Shareable-Link-Response:
-      type: object
-      properties:
-        status:
+        recipient_email:
           type: string
-          example: success
-        link:
-          $ref: '#/components/schemas/ShareableLink'
-        folderChildren:
-          description: If link is for folder, this will list immediate children of that folder
-          type: array
-          items:
-            $ref: '#/components/schemas/FileEntry'
-        errors:
-          type: object
-          properties:
-            some_data_1:
-              type: string
-              example: Error message for data 1
-            some_data_2:
-              type: string
-              example: Error message for data 2
-    ValidationError:
-      type: object
-      description: Validation error response
-      properties:
-        status:
+          nullable: true
+          description: Cannot be set through create
+        revoked_at:
           type: string
-          example: error
-        message:
+          nullable: true
+        require_email:
+          type: boolean
+        notify_on_view:
+          type: boolean
+        watermark_enabled:
+          type: boolean
+        screenshot_protection:
+          type: boolean
+        nda_required:
+          type: boolean
+        audience:
           type: string
-          example: 'Reason for the error'
-        errors:
-          type: object
-          properties:
-            some_data_1:
-              type: string
-              example: Error message for data 1
-            some_data_2:
-              type: string
-              example: Error message for data 2
-
+          nullable: true
     MessageError:
       type: object
       properties:
         message:
           type: string
-
+    VaultFileEntriesResponse:
+      type: object
+      properties:
+        pagination:
+          $ref: "#/components/schemas/VaultFileEntriesPagination"
+        status:
+          type: string
+          example: success
+        seo:
+          type: object
+          nullable: true
+    VaultMoveRequest:
+      type: object
+      required:
+        - destinationId
+        - entryIds
+      properties:
+        destinationId:
+          type: integer
+          format: int64
+        entryIds:
+          type: array
+          items:
+            type: integer
+            format: int64
+    VaultMoveResponse:
+      type: object
+      properties:
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/FileEntry"
+        destination:
+          $ref: "#/components/schemas/FileEntry"
+        status:
+          type: string
+          example: success
+    VaultDeleteEntriesRequest:
+      type: object
+      required:
+        - entryIds
+        - deleteForever
+      properties:
+        entryIds:
+          type: array
+          items:
+            type: integer
+            format: int64
+        deleteForever:
+          type: boolean
     GenericSuccessResponse:
       type: object
       properties:
         status:
           type: string
           example: success
-
-    VaultPaginationLink:
+    VaultDownloadResponse:
       type: object
       properties:
-        url:
+        entries:
+          type: array
+          items:
+            $ref: "#/components/schemas/VaultDownloadEntry"
+        status:
+          type: string
+          example: success
+        seo:
+          type: object
+          nullable: true
+    VaultEntryUpdateRequest:
+      type: object
+      required:
+        - name
+        - initialName
+      properties:
+        name:
+          type: string
+        initialName:
+          type: string
+    VaultEntryUpdateResponse:
+      type: object
+      properties:
+        fileEntry:
+          $ref: "#/components/schemas/FileEntry"
+        status:
+          type: string
+          example: success
+    TrackedFile:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        type:
+          type: string
+        file_size:
+          type: integer
+          format: int64
+        views_number:
+          type: integer
+        dl_number:
+          type: integer
+        views:
+          type: array
+          items:
+            $ref: "#/components/schemas/TrackingEvent"
+    WorkspaceMember:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 15843
+        member_id:
+          type: integer
+          nullable: true
+        workspace_id:
+          type: integer
+          nullable: true
+        email:
+          type: string
+          example: user@example.com
+        first_name:
           type: string
           nullable: true
-        label:
+        last_name:
           type: string
-        active:
+          nullable: true
+        avatar:
+          type: string
+          nullable: true
+        joined_at:
+          type: string
+          nullable: true
+        display_name:
+          type: string
+          nullable: true
+        role_name:
+          type: string
+          example: Workspace Owner
+        role_id:
+          type: integer
+          example: 3
+        is_owner:
           type: boolean
-
+          example: true
+        model_type:
+          type: string
+          nullable: true
+        permissions:
+          type: array
+          items:
+            $ref: "#/components/schemas/WorkspacePermission"
     VaultFileEntriesPagination:
       type: object
       properties:
@@ -4414,7 +4609,7 @@ components:
         data:
           type: array
           items:
-            $ref: '#/components/schemas/FileEntry'
+            $ref: "#/components/schemas/FileEntry"
         first_page_url:
           type: string
           nullable: true
@@ -4429,7 +4624,7 @@ components:
         links:
           type: array
           items:
-            $ref: '#/components/schemas/VaultPaginationLink'
+            $ref: "#/components/schemas/VaultPaginationLink"
         next_page_url:
           type: string
           nullable: true
@@ -4445,61 +4640,6 @@ components:
           nullable: true
         total:
           type: integer
-
-    VaultFileEntriesResponse:
-      type: object
-      properties:
-        pagination:
-          $ref: '#/components/schemas/VaultFileEntriesPagination'
-        status:
-          type: string
-          example: success
-        seo:
-          type: object
-          nullable: true
-
-    VaultMoveRequest:
-      type: object
-      required:
-        - destinationId
-        - entryIds
-      properties:
-        destinationId:
-          type: integer
-          format: int64
-        entryIds:
-          type: array
-          items:
-            type: integer
-            format: int64
-
-    VaultMoveResponse:
-      type: object
-      properties:
-        entries:
-          type: array
-          items:
-            $ref: '#/components/schemas/FileEntry'
-        destination:
-          $ref: '#/components/schemas/FileEntry'
-        status:
-          type: string
-          example: success
-
-    VaultDeleteEntriesRequest:
-      type: object
-      required:
-        - entryIds
-        - deleteForever
-      properties:
-        entryIds:
-          type: array
-          items:
-            type: integer
-            format: int64
-        deleteForever:
-          type: boolean
-
     VaultDownloadEntry:
       type: object
       properties:
@@ -4517,41 +4657,71 @@ components:
         iv:
           type: string
           nullable: true
-
-    VaultDownloadResponse:
+    TrackingEvent:
       type: object
       properties:
-        entries:
-          type: array
-          items:
-            $ref: '#/components/schemas/VaultDownloadEntry'
-        status:
+        id:
+          type: integer
+          format: int64
+        file_id:
+          type: integer
+          format: int64
+        ip:
           type: string
-          example: success
-        seo:
-          type: object
+        date:
+          type: string
+          description: 2025-12-28 06:42:58
+        action:
+          type: string
+          enum:
+            - view
+            - download
+        location:
+          type: string
+        user_id:
+          type: integer
           nullable: true
-
-    VaultEntryUpdateRequest:
+        email:
+          type: string
+          nullable: true
+    WorkspacePermission:
       type: object
-      required:
-        - name
-        - initialName
       properties:
+        id:
+          type: integer
+          format: int64
+          example: 17
         name:
           type: string
-        initialName:
-          type: string
-
-    VaultEntryUpdateResponse:
+          example: files.view
+        restrictions:
+          type: array
+          items:
+            type: object
+    VaultPaginationLink:
       type: object
       properties:
-        fileEntry:
-          $ref: '#/components/schemas/FileEntry'
-        status:
+        url:
           type: string
-          example: success
-
+          nullable: true
+        label:
+          type: string
+        active:
+          type: boolean
+  responses:
+    401-Response:
+      description: Unauthenticated. Either access token is not provided or is invalid.
+    422-Response:
+      description: Validation error. The request data was invalid.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ValidationError"
+    403-Response:
+      description: Unauthorized access. You don't have permissions required to perform
+        this operation.
+    404-Response:
+      description: Resource not found.
   parameters:
     XSRFToken:
       name: x-xsrf-token
@@ -4568,33 +4738,22 @@ components:
         type: integer
         format: int64
         example: 0
-      description: |-
+      description: >-
         Optional workspace context.
+
         Use `0` for the user's default personal workspace.
-        The web client often supplies `workspaceId` as a query parameter even when an endpoint also accepts it in the JSON request body.
+
+        The web client often supplies `workspaceId` as a query parameter even
+        when an endpoint also accepts it in the JSON request body.
     XHTTPMethodOverride:
       name: x-http-method-override
       in: header
       required: false
       schema:
         type: string
-        enum: [PUT]
+        enum:
+          - PUT
       description: Method override header used by some clients.
-
-  responses:
-    401-Response:
-      description: Unauthenticated. Either access token is not provided or is invalid.
-    403-Response:
-      description: Unauthorized access. You don't have permissions required to perform this operation.
-    404-Response:
-      description: Resource not found.
-    422-Response:
-      description: Validation error. The request data was invalid.
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/ValidationError'
-
   securitySchemes:
     accessToken:
       type: http

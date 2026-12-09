@@ -226,7 +226,11 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Upload a file to Drime Cloud */
+        /**
+         * Upload a file to Drime Cloud
+         * @description Simple multipart upload. There is NO overwrite-in-place: uploading a name that already exists in the folder creates a NEW entry with a new id
+         *     (the old entry stays). To replace content, upload, then trash the old entry. Use /s3/multipart/* for large files.
+         */
         post: operations["upload"];
         delete?: never;
         options?: never;
@@ -449,7 +453,11 @@ export interface paths {
         };
         /**
          * Get file entries
-         * @description Get the list of all file entries you have access to
+         * @description Lists entries you can access. Response is a flat Laravel page (data, current_page, last_page, total, next_page_url ...), NOT wrapped in `pagination`.
+         *     Quirks: folders come first, then files. `filters` is a base64-encoded JSON string. `query` (search) IGNORES `parentIds`
+         *     (search is account-wide, filter results by `parent_id`/`path` client-side). `entryIds` only resolves root-level folders.
+         *     `sharedOnly=1` means "shared with me", not "entries that have links"; each row carries `shareable_link_count` and `shareable_link` (newest link).
+         *     Rate-limit headers (`x-ratelimit-limit`, `x-ratelimit-remaining`) are returned on every call.
          */
         get: operations["indexEntry"];
         put?: never;
@@ -488,6 +496,9 @@ export interface paths {
          * Search or get file entry tags
          * @description Get tags that can be applied to file entries, optionally filtered by a search query.
          *     Used for autocomplete and tag search functionality.
+         *
+         *
+         *     Rows: id, name, description, color, model_type. Response key is `results`.
          */
         get: operations["getFileEntryTags"];
         put?: never;
@@ -509,6 +520,9 @@ export interface paths {
          * Get file backup history
          * @description Returns backup/version history for a given file.
          *     Web clients call this to show previous versions (may be empty).
+         *
+         *
+         *     Requires `userId`; without it the API answers 400.
          */
         get: operations["getFileBackupHistory"];
         put?: never;
@@ -567,7 +581,12 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Download a file or folder by hash */
+        /**
+         * Download a file or folder by hash
+         * @description Responds 302 to a presigned S3/R2 URL. Do NOT forward the Authorization header to that redirect target (the signed URL carries its own auth and S3 rejects extra auth).
+         *     Public shares: `?shareable_link={linkHash}[&password=]` needs no token but sends no CORS headers; raw downloads are not logged as a view.
+         *     The hash is base64("<entryId>|") without "=" padding, e.g. 488163222 -> NDg4MTYzMjIyfA, so it can be computed from an entry id without a lookup.
+         */
         get: operations["downloadFileByHash"];
         put?: never;
         post?: never;
@@ -852,11 +871,24 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Retrieve shareable link for specified entry */
+        /**
+         * Retrieve shareable link for specified entry
+         * @description Returns the entry's NEWEST link, or 404 when it has none. There is no endpoint listing every link of the account; use /track/{entryId}/links per entry.
+         */
         get: operations["getShareableLink"];
-        /** Update shareable link details */
+        /**
+         * Update shareable link details
+         * @description Replaces the link options. Keys are camelCase. Omitted fields are reset
+         *     (e.g. sending only allowDownload clears expiresAt). Send every option you want to keep.
+         */
         put: operations["updateShareableLink"];
-        /** Create new shareable link for specified entry */
+        /**
+         * Create new shareable link for specified entry
+         * @description Creates a link (returns the existing one if the entry already has a link). `?forceNew=1` adds another link with its own hash (per-recipient links).
+         *     Body keys are camelCase (allowDownload, expiresAt, password, notifyOnView, requireEmail); snake_case keys are silently ignored. Do not rely on expiresAt/password
+         *     being applied at creation: set them with PUT /shareable-links/by-id/{linkId}/options and read the link back. A folder with a `request` object becomes a file request.
+         *     Public URL is https://dri.me/{hash}, which answers 301 to app.drime.cloud/drive/s/{hash}.
+         */
         post: operations["createShareableLink"];
         /** Delete shareable link by ID */
         delete: operations["deleteShareableLink"];
@@ -1076,9 +1108,9 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get tracking information for a sent file
-         * @description Get detailed tracking information for files shared via the Send & Track feature.
-         *     Shows who accessed the file, when, and from where.
+         * Is a file tracked (Send & Track)
+         * @description Returns whether tracking is enabled for a file entry. Per-view events are listed by
+         *     GET /track/{entryId}/links and GET /track/all.
          */
         get: operations["getTrackInfo"];
         put?: never;
@@ -1127,51 +1159,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/track/infos/{entryId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get detailed tracking stats for a file */
-        get: operations["getTrackingStats"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        TrackedFile: {
+        User: {
             /** Format: int64 */
             id?: number;
-            name?: string;
-            type?: string;
-            /** Format: int64 */
-            file_size?: number;
-            views_number?: number;
-            dl_number?: number;
-            views?: components["schemas"]["TrackingEvent"][];
-        };
-        TrackingEvent: {
-            /** Format: int64 */
-            id?: number;
-            /** Format: int64 */
-            file_id?: number;
-            ip?: string;
-            /** @description 2025-12-28 06:42:58 */
-            date?: string;
-            /** @enum {string} */
-            action?: "view" | "download";
-            location?: string;
-            user_id?: number | null;
-            email?: string | null;
+            /** @description Access token that can be used to authenticate API requests for this user */
+            access_token?: string;
+            display_name?: string;
+            first_name?: string;
+            last_name?: string;
+            email?: string;
+            /** @example 2021-02-23T14:42:38.000000Z */
+            created_at?: string;
+            /** @example 2021-02-23T14:42:38.000000Z */
+            updated_at?: string;
         };
         Workspace: {
             /**
@@ -1194,37 +1198,6 @@ export interface components {
             currentUser?: components["schemas"]["WorkspaceMember"];
             owner?: components["schemas"]["WorkspaceMember"];
             updated_at?: string;
-        };
-        WorkspaceMember: {
-            /** @example 15843 */
-            id?: number;
-            member_id?: number | null;
-            workspace_id?: number | null;
-            /** @example user@example.com */
-            email?: string;
-            first_name?: string | null;
-            last_name?: string | null;
-            avatar?: string | null;
-            joined_at?: string | null;
-            display_name?: string | null;
-            /** @example Workspace Owner */
-            role_name?: string;
-            /** @example 3 */
-            role_id?: number;
-            /** @example true */
-            is_owner?: boolean;
-            model_type?: string | null;
-            permissions?: components["schemas"]["WorkspacePermission"][];
-        };
-        WorkspacePermission: {
-            /**
-             * Format: int64
-             * @example 17
-             */
-            id?: number;
-            /** @example files.view */
-            name?: string;
-            restrictions?: Record<string, never>[];
         };
         WorkspaceRole: {
             /** @example 3 */
@@ -1262,15 +1235,18 @@ export interface components {
             parent_id?: number | null;
             parent?: components["schemas"]["FileEntry"];
             /**
-             * @description Relative path to thumbnail image for the file (if it exists)
+             * @description true when a thumbnail exists (fetch it via thumbnail_url / preview). NOT a path string.
              * @example thumbnail.png
              */
-            thumbnail?: string;
+            thumbnail?: boolean;
             /** Format: int64 */
             thumbnail_id?: number | null;
             thumbnail_url?: string | null;
-            /** @example image/png */
-            mime?: string;
+            /**
+             * @description null for folders
+             * @example image/png
+             */
+            mime?: string | null;
             /**
              * @description relative url for previewing file or folder contents
              * @example secure/uploads/3260
@@ -1286,14 +1262,14 @@ export interface components {
              * @example 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
              */
             file_hash?: string | null;
-            /** @enum {string} */
-            type?: "image" | "folder" | "file" | "text" | "audio" | "video" | "pdf";
+            /** @description file | folder | image | text | audio | video | pdf | design | ... (open set; do not treat as a closed enum) */
+            type?: string;
             extension?: string | null;
             /**
-             * @description date entry was moved to trash (if it's in trash currently)
+             * @description set only for trashed entries
              * @example 2021-02-23T14:42:38.000000Z
              */
-            deleted_at?: string;
+            deleted_at?: string | null;
             /**
              * @description date entry was uploaded
              * @example 2021-02-23T14:42:38.000000Z
@@ -1343,69 +1319,27 @@ export interface components {
                 /** @example example@gmail.com */
                 email?: string;
             }[];
-        };
-        User: {
+            web_file_name?: string | null;
             /** Format: int64 */
-            id?: number;
-            /** @description Access token that can be used to authenticate API requests for this user */
-            access_token?: string;
-            display_name?: string;
-            first_name?: string;
-            last_name?: string;
-            email?: string;
-            /** @example 2021-02-23T14:42:38.000000Z */
-            created_at?: string;
-            /** @example 2021-02-23T14:42:38.000000Z */
-            updated_at?: string;
-        };
-        Tag: {
-            /** Format: int64 */
-            id?: number;
-            name?: string;
-        };
-        ShareableLink: {
-            /** Format: int64 */
-            id?: number;
-            /**
-             * @description ID for link that will be visible in url
-             * @example 3h8N1nxZq7WtyRmXDIosFupSl9MCrD
-             */
-            hash?: string;
-            /**
-             * @description Passwords are hashed, so this will not match the password that was entered in plain text
-             * @example $2y$10$BI8kz6zFeB0CA0P425eMSe7KJcm8OKjWijHTQrRP.cjqRtynMq4Sy
-             */
-            password?: string;
-            /**
-             * Format: int64
-             * @description ID of user that created this link
-             */
-            user_id?: number;
-            /**
-             * Format: int64
-             * @description ID of file entry this link is attached to
-             */
-            entry_id?: number;
-            entry?: components["schemas"]["FileEntry"];
-            /** @example 2021-03-06T17:34:00.000000Z */
-            expires_at?: string;
-            /** @example false */
-            allow_edit?: boolean;
-            /** @example false */
-            allow_download?: boolean;
-        };
-        "Shareable-Link-Response": {
-            /** @example success */
-            status?: string;
-            link?: components["schemas"]["ShareableLink"];
-            /** @description If link is for folder, this will list immediate children of that folder */
-            folderChildren?: components["schemas"]["FileEntry"][];
-            errors?: {
-                /** @example Error message for data 1 */
-                some_data_1?: string;
-                /** @example Error message for data 2 */
-                some_data_2?: string;
-            };
+            user_id?: number | null;
+            custom_order?: number | null;
+            web_url?: string | null;
+            blurhash?: string | null;
+            thumbhash?: string | null;
+            ratio?: number | null;
+            preview_url?: string | null;
+            editor_token?: string | null;
+            preview_link_token?: string | null;
+            users_count?: number;
+            shareable_link_count?: number;
+            /** @description Newest link of the entry (same shape as ShareableLink), null when none */
+            shareable_link?: {
+                [key: string]: unknown;
+            } | null;
+            thumbnail_hash?: {
+                [key: string]: unknown;
+            } | null;
+            backup_read_only?: boolean;
         };
         /** @description Validation error response */
         ValidationError: {
@@ -1420,32 +1354,68 @@ export interface components {
                 some_data_2?: string;
             };
         };
-        MessageError: {
-            message?: string;
+        Tag: {
+            /** Format: int64 */
+            id?: number;
+            name?: string;
         };
-        GenericSuccessResponse: {
+        "Shareable-Link-Response": {
             /** @example success */
             status?: string;
+            link?: components["schemas"]["ShareableLink"];
+            /** @description If link is for folder, this will list immediate children of that folder */
+            folderChildren?: components["schemas"]["FileEntry"][];
+            errors?: {
+                /** @example Error message for data 1 */
+                some_data_1?: string;
+                /** @example Error message for data 2 */
+                some_data_2?: string;
+            };
+            /** @description Workspace-sharing info for the entry (shape undocumented) */
+            workspaceSharing?: Record<string, never> | null;
         };
-        VaultPaginationLink: {
-            url?: string | null;
-            label?: string;
-            active?: boolean;
+        ShareableLink: {
+            /** Format: int64 */
+            id?: number;
+            /**
+             * @description ID for link that will be visible in url
+             * @example 3h8N1nxZq7WtyRmXDIosFupSl9MCrD
+             */
+            hash?: string;
+            /**
+             * @description bcrypt hash; null = no password
+             * @example $2y$10$BI8kz6zFeB0CA0P425eMSe7KJcm8OKjWijHTQrRP.cjqRtynMq4Sy
+             */
+            password?: string | null;
+            /**
+             * Format: int64
+             * @description ID of user that created this link
+             */
+            user_id?: number;
+            /**
+             * Format: int64
+             * @description ID of file entry this link is attached to
+             */
+            entry_id?: number;
+            entry?: components["schemas"]["FileEntry"];
+            /** @example 2021-03-06T17:34:00.000000Z */
+            expires_at?: string | null;
+            /** @example false */
+            allow_edit?: boolean;
+            /** @example false */
+            allow_download?: boolean;
+            /** @description Cannot be set through create */
+            recipient_email?: string | null;
+            revoked_at?: string | null;
+            require_email?: boolean;
+            notify_on_view?: boolean;
+            watermark_enabled?: boolean;
+            screenshot_protection?: boolean;
+            nda_required?: boolean;
+            audience?: string | null;
         };
-        VaultFileEntriesPagination: {
-            current_page?: number;
-            data?: components["schemas"]["FileEntry"][];
-            first_page_url?: string | null;
-            from?: number | null;
-            last_page?: number;
-            last_page_url?: string | null;
-            links?: components["schemas"]["VaultPaginationLink"][];
-            next_page_url?: string | null;
-            path?: string;
-            per_page?: number;
-            prev_page_url?: string | null;
-            to?: number | null;
-            total?: number;
+        MessageError: {
+            message?: string;
         };
         VaultFileEntriesResponse: {
             pagination?: components["schemas"]["VaultFileEntriesPagination"];
@@ -1468,14 +1438,9 @@ export interface components {
             entryIds: number[];
             deleteForever: boolean;
         };
-        VaultDownloadEntry: {
-            /** Format: int64 */
-            id?: number;
-            name?: string;
-            type?: string;
-            relativePath?: string;
-            download_url?: string;
-            iv?: string | null;
+        GenericSuccessResponse: {
+            /** @example success */
+            status?: string;
         };
         VaultDownloadResponse: {
             entries?: components["schemas"]["VaultDownloadEntry"][];
@@ -1492,6 +1457,91 @@ export interface components {
             /** @example success */
             status?: string;
         };
+        TrackedFile: {
+            /** Format: int64 */
+            id?: number;
+            name?: string;
+            type?: string;
+            /** Format: int64 */
+            file_size?: number;
+            views_number?: number;
+            dl_number?: number;
+            views?: components["schemas"]["TrackingEvent"][];
+        };
+        WorkspaceMember: {
+            /** @example 15843 */
+            id?: number;
+            member_id?: number | null;
+            workspace_id?: number | null;
+            /** @example user@example.com */
+            email?: string;
+            first_name?: string | null;
+            last_name?: string | null;
+            avatar?: string | null;
+            joined_at?: string | null;
+            display_name?: string | null;
+            /** @example Workspace Owner */
+            role_name?: string;
+            /** @example 3 */
+            role_id?: number;
+            /** @example true */
+            is_owner?: boolean;
+            model_type?: string | null;
+            permissions?: components["schemas"]["WorkspacePermission"][];
+        };
+        VaultFileEntriesPagination: {
+            current_page?: number;
+            data?: components["schemas"]["FileEntry"][];
+            first_page_url?: string | null;
+            from?: number | null;
+            last_page?: number;
+            last_page_url?: string | null;
+            links?: components["schemas"]["VaultPaginationLink"][];
+            next_page_url?: string | null;
+            path?: string;
+            per_page?: number;
+            prev_page_url?: string | null;
+            to?: number | null;
+            total?: number;
+        };
+        VaultDownloadEntry: {
+            /** Format: int64 */
+            id?: number;
+            name?: string;
+            type?: string;
+            relativePath?: string;
+            download_url?: string;
+            iv?: string | null;
+        };
+        TrackingEvent: {
+            /** Format: int64 */
+            id?: number;
+            /** Format: int64 */
+            file_id?: number;
+            ip?: string;
+            /** @description 2025-12-28 06:42:58 */
+            date?: string;
+            /** @enum {string} */
+            action?: "view" | "download";
+            location?: string;
+            user_id?: number | null;
+            email?: string | null;
+        };
+        WorkspacePermission: {
+            /**
+             * Format: int64
+             * @example 17
+             */
+            id?: number;
+            /** @example files.view */
+            name?: string;
+            restrictions?: Record<string, never>[];
+        };
+        VaultPaginationLink: {
+            url?: string | null;
+            label?: string;
+            active?: boolean;
+        };
     };
     responses: {
         /** @description Unauthenticated. Either access token is not provided or is invalid. */
@@ -1500,6 +1550,15 @@ export interface components {
                 [name: string]: unknown;
             };
             content?: never;
+        };
+        /** @description Validation error. The request data was invalid. */
+        "422-Response": {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ValidationError"];
+            };
         };
         /** @description Unauthorized access. You don't have permissions required to perform this operation. */
         "403-Response": {
@@ -1514,15 +1573,6 @@ export interface components {
                 [name: string]: unknown;
             };
             content?: never;
-        };
-        /** @description Validation error. The request data was invalid. */
-        "422-Response": {
-            headers: {
-                [name: string]: unknown;
-            };
-            content: {
-                "application/json": components["schemas"]["ValidationError"];
-            };
         };
     };
     parameters: {
@@ -1624,11 +1674,13 @@ export interface operations {
                 content: {
                     "application/json": {
                         /**
+                         * Format: int64
                          * @description Total space used in bytes
                          * @example 120042057597
                          */
                         used?: number;
                         /**
+                         * Format: int64
                          * @description Available space in bytes
                          * @example 6597069766656
                          */
@@ -1860,7 +1912,10 @@ export interface operations {
                     "application/json": {
                         /** @example 2 */
                         files?: number;
-                        /** @example 4846974 */
+                        /**
+                         * Format: int64
+                         * @example 4846974
+                         */
                         size?: number;
                         /** @example success */
                         status?: string;
@@ -2032,6 +2087,7 @@ export interface operations {
                      */
                     file?: string;
                     /**
+                     * Format: int64
                      * @description ID of folder where this file should be uploaded, `null` will upload to root
                      * @example null
                      */
@@ -2098,6 +2154,7 @@ export interface operations {
                          */
                         name: string;
                         /**
+                         * Format: int64
                          * @description File size in bytes
                          * @example 1048576
                          */
@@ -2167,6 +2224,7 @@ export interface operations {
                      */
                     name: string;
                     /**
+                     * Format: int64
                      * @description ID of the parent folder where file will be uploaded
                      * @example null
                      */
@@ -3261,6 +3319,7 @@ export interface operations {
                     /** @example new folder name */
                     name?: string;
                     /**
+                     * Format: int64
                      * @description ID of parent folder or null if it should be created at root
                      * @example null
                      */
@@ -3479,6 +3538,7 @@ export interface operations {
             content: {
                 "application/json": {
                     /**
+                     * Format: int64
                      * @description ID of the folder where extracted files should be placed. The web client uses `0` for root.
                      * @example 486487814
                      */
@@ -3737,7 +3797,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description ID or hash of entry for which to get shareable link */
+                /** @description Numeric file entry ID (the entry hash is NOT accepted; returns 404) */
                 entryId: number;
             };
             cookie?: never;
@@ -3826,7 +3886,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description ID or hash of entry for which to get shareable link */
+                /** @description Numeric file entry ID (the entry hash is NOT accepted) */
                 entryId: number;
             };
             cookie?: never;
@@ -3834,14 +3894,15 @@ export interface operations {
         requestBody?: {
             content: {
                 "application/json": {
-                    /** @example new password */
+                    /** @description Optional link password */
                     password?: string;
-                    /** @description 2021-03-06T17:34:00.000000Z */
-                    expires_at?: string;
-                    /** @example false */
-                    allow_edit?: boolean;
-                    /** @example false */
-                    allow_download?: boolean;
+                    /**
+                     * Format: date-time
+                     * @example 2026-12-31T00:00:00.000000Z
+                     */
+                    expiresAt?: string | null;
+                    allowEdit?: boolean;
+                    allowDownload?: boolean;
                 };
             };
         };
@@ -3939,6 +4000,8 @@ export interface operations {
                     "application/json": {
                         /** @example 16 */
                         count?: number;
+                        /** @example success */
+                        status?: string;
                     };
                 };
             };
@@ -4059,10 +4122,11 @@ export interface operations {
                             iv?: string;
                             created_at?: string;
                             updated_at?: string;
-                        };
+                        } | null;
                         /** @example success */
                         status?: string;
                         seo?: Record<string, never> | null;
+                        onboarded?: boolean;
                     };
                 };
             };
@@ -4347,7 +4411,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description ID of the tracking info */
+                /** @description File entry ID */
                 id: number;
             };
             cookie?: never;
@@ -4361,17 +4425,10 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        id?: number;
-                        file_entry_id?: number;
-                        views?: {
-                            /** @example 192.168.1.1 */
-                            ip?: string;
-                            user_agent?: string;
-                            /** @example 2021-02-23T14:42:38.000000Z */
-                            viewed_at?: string;
-                        }[];
-                        created_at?: string;
-                        updated_at?: string;
+                        isTracked?: boolean;
+                        isLimited?: boolean;
+                        /** @example success */
+                        status?: string;
                     };
                 };
             };
@@ -4444,47 +4501,16 @@ export interface operations {
                             current_page?: number;
                             last_page?: number;
                             total?: number;
+                            per_page?: number;
+                            from?: number | null;
+                            to?: number | null;
+                            next_page?: number | null;
+                            prev_page?: number | null;
                         };
                     };
                 };
             };
             401: components["responses"]["401-Response"];
-        };
-    };
-    getTrackingStats: {
-        parameters: {
-            query?: {
-                workspaceId?: number;
-            };
-            header?: never;
-            path: {
-                entryId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successfully retrieved tracking stats */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @example success */
-                        status?: string;
-                        views?: components["schemas"]["TrackingEvent"][];
-                    };
-                };
-            };
-            401: components["responses"]["401-Response"];
-            /** @description File not found or not tracked */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
         };
     };
 }

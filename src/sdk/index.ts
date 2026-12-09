@@ -1,4 +1,4 @@
-// Typed Drime Cloud client. Types are generated from spec/drime.fixed.yaml
+// Typed Drime Cloud client. Types are generated from spec/drime.openapi.yaml
 // (bash spec/apply-overlay.sh); this file adds auth, retries, pagination; uploads.ts adds multipart/download/folders.
 // Runtime-neutral: works in Node, browsers, extensions and Workers.
 import createClient from "openapi-fetch";
