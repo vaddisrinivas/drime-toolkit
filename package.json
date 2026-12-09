@@ -29,6 +29,7 @@
   "scripts": {
     "test": "node --test src/parity.test.ts",
     "cli": "node src/run-cli.ts",
+    "mcp": "node src/run-mcp.ts",
     "ui": "node src/run-ui.ts",
     "generate": "node src/generate.ts",
     "sdk:gen": "openapi-typescript spec/drime.openapi.yaml -o src/sdk/schema.d.ts",

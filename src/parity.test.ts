@@ -78,6 +78,13 @@ test("MCP annotations derive from effects", () => {
   assert.equal(list.annotations.readOnlyHint, true);
 });
 
+test("MCP: callTool runs a feature and returns its result (the server path)", async () => {
+  const mcp = buildMcp();
+  const r = await mcp.callTool("account.report", {});
+  assert.equal(r.ok, true, r.error);
+  assert.ok((r.result as any).report, "tool call produced a report");
+});
+
 test("same feature, different hosts, different providers — one definition", async () => {
   const f = byId("media.convert")!;
   const onCli = await run(f, { input: "sample", to: "gif" }, { host: "cli", confirm: () => true });
