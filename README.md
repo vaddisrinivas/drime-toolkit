@@ -72,15 +72,42 @@ So one `media.convert` definition transcodes via **real ffmpeg** on a CLI/daemon
 **ffmpeg.wasm** in a browser — same recipe, same registry, different engine. Install only
 the browser extension and every feature still resolves (the API/wasm providers take over).
 
-## Quick start
+## Install
+
+GitHub-first — no npm registry required. Everything installs straight from the repo.
 
 ```bash
+# global CLI (also gives `drime mcp`); the prepare script builds on install
+npm i -g github:vaddisrinivas/drime-toolkit
+drime                              # list features
+drime files release ./app.zip     # upload + get a public link
+
+# or run once, without installing
+npx -y github:vaddisrinivas/drime-toolkit files ls /
+```
+
+As a dependency in your own project:
+
+```jsonc
+{ "dependencies": { "drime-toolkit": "github:vaddisrinivas/drime-toolkit" } }
+```
+
+> Publishing to npm and the Chrome Web Store are optional conveniences, not
+> requirements — the CLI, MCP server, GitHub Action, SDK and extension all install
+> from GitHub. npm would add the short name `npx drime-toolkit` and prebuilt installs;
+> the Web Store would add one-click extension install + auto-update.
+
+## From source (develop)
+
+```bash
+git clone https://github.com/vaddisrinivas/drime-toolkit && cd drime-toolkit
 npm install        # builds dist/ via the prepare script
 npm test           # parity + grammar + viewer tests
 
 npm run cli        # list / run features on the CLI
 npm run ui         # web UI at http://localhost:8787
 npm run mcp        # MCP stdio server
+npm run generate   # emit the UI + unpacked extension under ./generated/
 ```
 
 ### Talking to live Drime
@@ -112,21 +139,23 @@ Full workflow: [examples/release-to-drime.yml](examples/release-to-drime.yml).
 
 ### MCP — use Drime from Claude Desktop
 
-Install the CLI, then add to your MCP client config:
+Add to your MCP client config (no install needed — `npx` fetches from GitHub):
 
 ```json
 {
   "mcpServers": {
     "drime": {
-      "command": "drime",
-      "args": ["mcp"],
+      "command": "npx",
+      "args": ["-y", "github:vaddisrinivas/drime-toolkit", "mcp"],
       "env": { "DRIME_API_TOKEN": "your-token" }
     }
   }
 }
 ```
 
-Every feature becomes a tool, with read/destructive annotations derived from its effects.
+After a global install (`npm i -g github:vaddisrinivas/drime-toolkit`) you can use
+`"command": "drime", "args": ["mcp"]` instead. Every feature becomes a tool, with
+read/destructive annotations derived from its effects.
 
 ### Cloudflare Worker — share links on your own domain
 
@@ -138,6 +167,18 @@ demand, token kept server-side. See [integrations/cloudflare](integrations/cloud
 `view.*` features fetch a file and render it in a panel instead of downloading it:
 `view.email` (an `.eml` as headers + body + attachments, HTML in a sandboxed frame),
 `view.csv` (a table), `view.image` (inline), `view.markdown`, and `view.file` (auto-detect).
+
+Install the extension from GitHub — no Web Store needed:
+
+```bash
+git clone https://github.com/vaddisrinivas/drime-toolkit && cd drime-toolkit
+npm install && npm run generate     # writes the extension to ./generated/extension
+npm run ui                          # serves the bridge the extension calls (port 8787)
+```
+
+Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**, and
+select `generated/extension`. (The Chrome Web Store is optional — only for one-click
+install + auto-update for non-technical users. Firefox accepts signed self-hosted XPIs.)
 
 ## Features
 
