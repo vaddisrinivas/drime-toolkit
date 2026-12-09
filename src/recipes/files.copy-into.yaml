@@ -1,0 +1,19 @@
+# maturity: live — net-new workflow over shared ops (mkdir + search + copy)
+id: files.copy-into
+summary: Copy every file matching a query into a destination folder
+examples:
+  - drime files copy-into report --dest "Reports/Collected"
+effects: write
+needs: [api]
+args:
+  query: { type: string, desc: Search text }
+options:
+  dest: { type: string, default: "Copies", desc: Destination folder (created if missing) }
+  limit: { type: number, default: 50, min: 1, max: 200 }
+steps:
+  - { op: mkdir, with: { path: "{{input.dest}}" } }
+  - { op: search, as: hits, with: { query: "{{input.query}}", limit: "{{input.limit}}" } }
+  - foreach: vars.hits.entries
+    as: e
+    do:
+      - { op: copy, with: { id: "{{item.id}}", name: "{{item.name}}", to: "{{input.dest}}" } }

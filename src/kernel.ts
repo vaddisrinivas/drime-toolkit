@@ -120,7 +120,12 @@ async function execSteps(steps: NormStep[], ctx: OpCtx, scope: Scope, opsMap: Re
         let i = 0;
         for (const item of list) {
           if (++i > 100000) throw new Error("foreach exceeded 100k iterations");
-          if (await execSteps(st.do, ctx, { ...scope, item, vars: { ...scope.vars, [st.as]: item } }, opsMap)) return true;
+          // child scope re-binds `item` each pass; thread payload back so accumulators
+          // (moved/starred/trashed/…) survive across iterations and reach the parent.
+          const child: Scope = { ...scope, item, vars: { ...scope.vars, [st.as]: item }, payload: scope.payload };
+          const stopped = await execSteps(st.do, ctx, child, opsMap);
+          scope.payload = child.payload;
+          if (stopped) return true;
         }
       }
     }

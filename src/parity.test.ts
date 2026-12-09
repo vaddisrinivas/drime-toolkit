@@ -176,6 +176,25 @@ test("grammar: comparison when + stop (the 14% branching case)", async () => {
   assert.equal(small.result.picked, "a");
 });
 
+test("grammar: foreach threads the accumulator payload back to the parent", async () => {
+  // star every walked entry; the `starred` accumulator must survive the loop and surface
+  const y = [
+    "id: x.starall",
+    "summary: star everything walked",
+    "effects: write",
+    "steps:",
+    "  - { op: walk, as: listing }",
+    "  - foreach: vars.listing.entries",
+    "    as: e",
+    "    do:",
+    '      - { op: star, with: { id: "{{item.id}}", name: "{{item.name}}" } }',
+  ].join("\n");
+  const f = compileOne(y, "x.starall.yaml");
+  const r = await run(f, {}, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal((r.result.starred as any[]).length, 4); // all 4 simulated walk entries, not lost in the loop
+});
+
 test("effects gate blocks when confirm denies (write only)", async () => {
   const f = byId("media.convert")!;
   const denied = await run(f, { input: "sample" }, { host: "cli", confirm: () => false });

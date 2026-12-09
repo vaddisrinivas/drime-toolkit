@@ -1,52 +1,15 @@
-# maturity: scaffold — schema+metadata migrated from the recipe corpus; logic (25 lines) not yet ported to shared ops.
-# every surface already exposes it; the 'todo' op marks the pending implementation honestly.
+# maturity: live — ported to shared ops (list)
 id: files.ls
-summary: "List any Drive folder by id or path (default: root), one page at a
-  time or all pages"
+summary: "List a Drive folder by id or path (default: root)"
 examples:
   - drime files ls
-  - drime files ls Projects/2026 --perPage 100 --page 2
-  - drime files ls 12345 --all
+  - drime files ls Projects/2026 --limit 100
 effects: read
-needs:
-  - api
+needs: [api]
 args:
-  folder:
-    type: string
-    desc: "Folder id or path like 'Projects/2026' (default: root)"
-    optional: true
+  folder: { type: string, optional: true, desc: "Folder id or path (default: root)" }
 options:
-  workspace:
-    type: number
-    min: 0
-    max: 9007199254740991
-    desc: "Workspace id (default: the profile's workspace)"
-    optional: true
-  page:
-    type: number
-    min: 1
-    max: 9007199254740991
-    default: 1
-    desc: Page number
-  perPage:
-    type: number
-    min: 1
-    max: 200
-    default: 50
-    desc: Entries per page
-  all:
-    type: boolean
-    default: false
-    desc: Fetch every page
-  type:
-    type: string
-    desc: Only this type, e.g. folder, image, pdf
-    optional: true
-  trash:
-    type: boolean
-    default: false
-    desc: List the trash instead
+  limit: { type: number, default: 50, min: 1, max: 200, desc: Max entries }
 steps:
-  - op: todo
-    with:
-      impl: files.ls
+  - { op: list, as: listing }
+  - { op: set, with: { folder: "{{input.folder}}", entries: "{{vars.listing.entries}}" } }

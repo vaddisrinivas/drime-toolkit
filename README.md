@@ -116,12 +116,15 @@ spec/drime.openapi.yaml   the official API the SDK types are generated from
 
 ## Status & maturity
 
-**166 features**, every one exposed on all four surfaces (enforced by the parity test).
+**173 features**, every one exposed on all four surfaces (enforced by the parity test).
 They come in two maturities, marked in each recipe file's header:
 
-- **live** (~10 demos) — real pipelines over implemented shared ops. Reads (`me`, `usage`,
-  `list`, `walk`) and writes (`upload`, `trash`, `fetch`) run against Drime's official API
-  when `DRIME_API_TOKEN` is set, and in a simulated mode otherwise.
+- **live** (~19) — real pipelines over implemented shared ops. Reads (`me`, `usage`, `list`,
+  `walk`, `search`) and writes (`upload`, `trash`, `fetch`, `move`, `copy`, `star`, `restore`,
+  `tag`, `mkdir`) run against Drime's official API when `DRIME_API_TOKEN` is set, and in a
+  simulated mode otherwise. Includes composed workflows like `storage.archive-old`
+  (walk → move old files), `files.copy-into` (search → copy), `files.tag-matching`,
+  `storage.star-big`, `files.find`, `files.ls`, `storage.du`, `backup.push`.
 - **scaffold** (~156) — schema + metadata are migrated and the feature is fully exposed on
   every surface, but its logic isn't ported to shared ops yet. Its single step is the `todo`
   op, which **says so honestly** (`implemented: false`) rather than pretending to work.

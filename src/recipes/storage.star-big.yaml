@@ -1,0 +1,19 @@
+# maturity: live — net-new workflow over shared ops (walk + when + star)
+id: storage.star-big
+summary: Star every file larger than a size threshold
+examples:
+  - drime storage star-big /Media --min-bytes 104857600
+effects: write
+needs: [api]
+args:
+  folder: { type: string, default: "/", desc: Folder to scan }
+options:
+  minBytes: { type: number, default: 10000000, min: 1, desc: Size threshold in bytes }
+steps:
+  - { op: walk, as: listing, with: { folder: "{{input.folder}}" } }
+  - foreach: vars.listing.entries
+    as: e
+    do:
+      - when: "item.size > input.minBytes"
+        do:
+          - { op: star, with: { id: "{{item.id}}", name: "{{item.name}}" } }

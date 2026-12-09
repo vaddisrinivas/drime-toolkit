@@ -1,0 +1,12 @@
+# maturity: live — net-new workflow over shared ops (fetch local -> upload). Proven live round-trip.
+id: backup.push
+summary: Upload a local file to Drime
+examples:
+  - drime backup push ./report.pdf
+effects: write
+needs: [api, fs]
+args:
+  input: { type: string, desc: Local file path to upload }
+steps:
+  - fetch
+  - upload

@@ -307,6 +307,101 @@ const trashOp: Op = {
   } }],
 };
 
+// ---- more official file-entry verbs. Each hits a published endpoint live, else
+// simulates, and appends to a named accumulator so recipes can report what they did. ----
+const asArray = (v: any): any[] => (Array.isArray(v) ? v : typeof v === "string" ? v.split(",").map((s) => s.trim()).filter(Boolean) : v == null ? [] : [v]);
+const accum = (payload: Payload, key: string, item: any): Payload => ({ ...payload, [key]: ((payload[key] as any[]) ?? []).concat([item]) });
+
+const mkdirOp: Op = {
+  id: "mkdir",
+  providers: [{ name: "api", supports: anyHost, async run(ctx, payload, _input, cfg) {
+    const path = String(cfg?.path ?? "");
+    if (ctx.drime) {
+      ctx.log(`mkdir[api]: ensureFolder "${path}" (live)`);
+      const id = await ctx.drime.ensureFolder(path, { create: true });
+      return { ...payload, folderId: id, folderPath: path };
+    }
+    ctx.log(`mkdir[api]: POST /folders "${path}" (simulated)`);
+    return { ...payload, folderId: 0, folderPath: path };
+  } }],
+};
+
+const moveOp: Op = {
+  id: "move",
+  providers: [{ name: "api", supports: anyHost, async run(ctx, payload, _input, cfg) {
+    if (ctx.drime && cfg?.id != null) {
+      const destinationId = await folderId(ctx.drime, cfg.to) ?? null;
+      ctx.log(`move[api]: POST /file-entries/move id=${cfg.id} -> ${cfg.to} (live)`);
+      await ctx.drime.request("POST", "/file-entries/move", { body: { entryIds: [String(cfg.id)], destinationId } });
+    } else ctx.log(`move[api]: POST /file-entries/move id=${cfg?.id} -> ${cfg?.to} (simulated)`);
+    return accum(payload, "moved", { id: cfg?.id, name: cfg?.name, to: cfg?.to });
+  } }],
+};
+
+const copyOp: Op = {
+  id: "copy",
+  providers: [{ name: "api", supports: anyHost, async run(ctx, payload, _input, cfg) {
+    if (ctx.drime && cfg?.id != null) {
+      const destinationId = await folderId(ctx.drime, cfg.to) ?? undefined;
+      ctx.log(`copy[api]: POST /file-entries/duplicate id=${cfg.id} -> ${cfg.to ?? "same"} (live)`);
+      await ctx.drime.request("POST", "/file-entries/duplicate", { body: { entryIds: [String(cfg.id)], destinationId } });
+    } else ctx.log(`copy[api]: POST /file-entries/duplicate id=${cfg?.id} (simulated)`);
+    return accum(payload, "copied", { id: cfg?.id, name: cfg?.name, to: cfg?.to });
+  } }],
+};
+
+const starOp: Op = {
+  id: "star",
+  providers: [{ name: "api", supports: anyHost, async run(ctx, payload, _input, cfg) {
+    if (ctx.drime && cfg?.id != null) {
+      ctx.log(`star[api]: POST /file-entries/star id=${cfg.id} (live)`);
+      await ctx.drime.request("POST", "/file-entries/star", { body: { entryIds: [String(cfg.id)] } });
+    } else ctx.log(`star[api]: POST /file-entries/star id=${cfg?.id} (simulated)`);
+    return accum(payload, "starred", { id: cfg?.id, name: cfg?.name });
+  } }],
+};
+
+const restoreOp: Op = {
+  id: "restore",
+  providers: [{ name: "api", supports: anyHost, async run(ctx, payload, _input, cfg) {
+    if (ctx.drime && cfg?.id != null) {
+      ctx.log(`restore[api]: POST /file-entries/restore id=${cfg.id} (live)`);
+      await ctx.drime.request("POST", "/file-entries/restore", { body: { entryIds: [String(cfg.id)] } });
+    } else ctx.log(`restore[api]: POST /file-entries/restore id=${cfg?.id} (simulated)`);
+    return accum(payload, "restored", { id: cfg?.id, name: cfg?.name });
+  } }],
+};
+
+const tagOp: Op = {
+  id: "tag",
+  providers: [{ name: "api", supports: anyHost, async run(ctx, payload, _input, cfg) {
+    const tags = asArray(cfg?.tags);
+    if (ctx.drime && cfg?.id != null) {
+      ctx.log(`tag[api]: POST /file-entries/tags/add id=${cfg.id} tags=${tags.join(",")} (live)`);
+      await ctx.drime.request("POST", "/file-entries/tags/add", { body: { entryIds: [String(cfg.id)], tags } });
+    } else ctx.log(`tag[api]: POST /file-entries/tags/add id=${cfg?.id} tags=${tags.join(",")} (simulated)`);
+    return accum(payload, "tagged", { id: cfg?.id, name: cfg?.name, tags });
+  } }],
+};
+
+const searchOp: Op = {
+  id: "search",
+  providers: [{ name: "api", supports: anyHost, async run(ctx, _p, input, cfg) {
+    const query = String(cfg?.query ?? input?.query ?? "");
+    const limit = Number(cfg?.limit ?? input?.limit ?? 50);
+    if (ctx.drime) {
+      ctx.log(`search[api]: GET /drive/file-entries query="${query}" (live)`);
+      const entries: FileEntry[] = [];
+      for await (const e of ctx.drime.list({ query })) { entries.push(e); if (entries.length >= limit) break; }
+      return { entries };
+    }
+    ctx.log(`search[api]: GET /drive/file-entries query="${query}" (simulated)`);
+    const all = [{ id: 1, name: "report.pdf" }, { id: 2, name: "report-2023.pdf" }, { id: 3, name: "photos" }];
+    return { entries: all.filter((e) => e.name.includes(query)).slice(0, limit) };
+  } }],
+};
+
 export const ops: Record<string, Op> = Object.fromEntries(
-  [fetchOp, ffmpegOp, uploadOp, listOp, meOp, usageOp, walkOp, todoOp, setOp, notifyOp, trashOp].map((o) => [o.id, o]),
+  [fetchOp, ffmpegOp, uploadOp, listOp, meOp, usageOp, walkOp, todoOp, setOp, notifyOp, trashOp,
+   mkdirOp, moveOp, copyOp, starOp, restoreOp, tagOp, searchOp].map((o) => [o.id, o]),
 );
