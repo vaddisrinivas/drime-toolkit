@@ -6,6 +6,13 @@
   "license": "MIT",
   "engines": { "node": ">=23.6" },
   "files": ["src", "spec", "README.md", "LICENSE"],
+  "main": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./engine": "./src/kernel.ts",
+    "./ops": "./src/ops.ts",
+    "./compile": "./src/compile.ts"
+  },
   "scripts": {
     "test": "node --test src/parity.test.ts",
     "cli": "node src/run-cli.ts",
