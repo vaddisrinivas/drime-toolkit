@@ -1,0 +1,23 @@
+# maturity: live — net-new workflow over shared ops (resolves on every host, extension included)
+id: media.to-mp4
+summary: Transcode a video to MP4 and upload it
+effects: write
+needs:
+  - api
+args:
+  input:
+    type: string
+    desc: Local file or Drive id
+options:
+  to:
+    type: string
+    default: mp4
+  crf:
+    type: number
+    default: 23
+    min: 0
+    max: 51
+steps:
+  - fetch
+  - ffmpeg
+  - upload

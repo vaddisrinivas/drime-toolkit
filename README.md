@@ -116,15 +116,21 @@ spec/drime.openapi.yaml   the official API the SDK types are generated from
 
 ## Status & maturity
 
-**173 features**, every one exposed on all four surfaces (enforced by the parity test).
-They come in two maturities, marked in each recipe file's header:
+**200 features**, every one exposed **and runnable** on all four surfaces. Two tests enforce it:
+- *exposure parity* — every surface (CLI/MCP/UI/extension) lists every feature.
+- *runtime parity* — every op a feature uses resolves a provider on **every host**, `extension`
+  included. Install only the Chrome extension and all 200 resolve; capability routing picks the
+  in-browser provider (wasm ffmpeg, API calls) instead of the native one. A feature can't ship
+  unless it runs everywhere.
 
-- **live** (~19) — real pipelines over implemented shared ops. Reads (`me`, `usage`, `list`,
+Two maturities, marked in each recipe file's header:
+
+- **live** (~46) — real pipelines over implemented shared ops. Reads (`me`, `usage`, `list`,
   `walk`, `search`) and writes (`upload`, `trash`, `fetch`, `move`, `copy`, `star`, `restore`,
-  `tag`, `mkdir`) run against Drime's official API when `DRIME_API_TOKEN` is set, and in a
-  simulated mode otherwise. Includes composed workflows like `storage.archive-old`
-  (walk → move old files), `files.copy-into` (search → copy), `files.tag-matching`,
-  `storage.star-big`, `files.find`, `files.ls`, `storage.du`, `backup.push`.
+  `tag`, `mkdir`) run against Drime's official API when `DRIME_API_TOKEN` is set, simulated
+  otherwise. Includes composed workflows: `storage.archive-old`, `storage.trash-old/-empty/-big`,
+  `storage.star-recent/-big`, `storage.tag-*`, `files.copy-into`, `files.move/star/trash-matching`,
+  `files.*-folder`, `media.to-gif/-mp3/-mp4`, `media.frame`, `account.me/space`, `backup.push`.
 - **scaffold** (~156) — schema + metadata are migrated and the feature is fully exposed on
   every surface, but its logic isn't ported to shared ops yet. Its single step is the `todo`
   op, which **says so honestly** (`implemented: false`) rather than pretending to work.

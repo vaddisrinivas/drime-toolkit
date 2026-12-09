@@ -1,0 +1,30 @@
+# maturity: live — net-new workflow over shared ops (resolves on every host, extension included)
+id: storage.quota-notify
+summary: Notify when storage used exceeds a threshold
+effects: read
+needs:
+  - api
+options:
+  maxGb:
+    type: number
+    default: 500
+    min: 0
+  notify:
+    type: string
+    default: ntfy
+steps:
+  - op: usage
+    as: u
+  - when: vars.u.entry.usedGB > input.maxGb
+    do:
+      - op: notify
+        with:
+          targets: "{{input.notify}}"
+          msg: "over quota: {{vars.u.entry.usedGB}}GB"
+      - op: set
+        with:
+          status: over
+      - stop: true
+  - op: set
+    with:
+      status: ok

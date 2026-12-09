@@ -1,0 +1,12 @@
+# maturity: live — net-new workflow over shared ops (resolves on every host, extension included)
+id: account.space
+summary: Show storage space used and available
+effects: read
+needs:
+  - api
+steps:
+  - op: usage
+    as: u
+  - op: set
+    with:
+      usage: "{{vars.u.entry}}"

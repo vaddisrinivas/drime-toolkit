@@ -1,0 +1,14 @@
+# maturity: live — net-new workflow over shared ops (resolves on every host, extension included)
+id: media.frame
+summary: Extract the first video frame as a PNG and upload it
+effects: write
+needs:
+  - api
+args:
+  input:
+    type: string
+    desc: Local file or Drive id
+steps:
+  - fetch
+  - custom: thumbnail
+  - upload

@@ -1,0 +1,34 @@
+# maturity: live — net-new workflow over shared ops (resolves on every host, extension included)
+id: files.move-folder
+summary: Move every entry of a folder into a destination folder
+effects: write
+needs:
+  - api
+args:
+  folder:
+    type: string
+    default: /
+    desc: Folder id or path to scan
+options:
+  limit:
+    type: number
+    default: 50
+    min: 1
+    max: 200
+  dest:
+    type: string
+    default: Moved
+steps:
+  - op: mkdir
+    with:
+      path: "{{input.dest}}"
+  - op: list
+    as: listing
+  - foreach: vars.listing.entries
+    as: e
+    do:
+      - op: move
+        with:
+          id: "{{item.id}}"
+          name: "{{item.name}}"
+          to: "{{input.dest}}"

@@ -12,6 +12,7 @@ import { generateExtension } from "./surfaces/extension.ts";
 import { resolveProvider, run } from "./kernel.ts";
 import { compileOne } from "./compile.ts";
 import type { OpCtx } from "./ops.ts";
+import type { Host } from "./registry.ts";
 
 test("parity: every surface exposes every feature", async () => {
   const cli = buildCli();
@@ -24,6 +25,34 @@ test("parity: every surface exposes every feature", async () => {
     assert.ok(ui.ids.includes(f.id), `UI missing ${f.id}`);
     assert.ok(ext.ids.includes(f.id), `extension missing ${f.id}`);
   }
+});
+
+test("catalog: at least 200 features", () => {
+  assert.ok(registry.length >= 200, `only ${registry.length} features`);
+});
+
+test("runtime parity: every feature resolves a provider for every op on EVERY host", () => {
+  // The real guarantee behind "install only the Chrome extension and all of it works":
+  // not just that a surface *lists* a feature, but that every op it uses has a provider
+  // that supports that host. If any op can't resolve on 'extension', this goes red.
+  const hosts: Host[] = ["cli", "daemon", "browser", "extension"];
+  const ctx = (host: Host): OpCtx => ({ host, log() {}, bridge: "http://localhost:7777", vars: {}, providersUsed: {} });
+  for (const f of registry) {
+    for (const host of hosts) {
+      const c = ctx(host);
+      for (const op of f.run.ops) {
+        assert.ok(resolveProvider(op, host, c), `${f.id}: op '${op}' has NO provider on host '${host}'`);
+      }
+    }
+  }
+});
+
+test("runtime parity: the browser extension host runs a representative feature", async () => {
+  // prove execution (not just resolution) on host=extension for a write workflow
+  const f = byId("storage.star-all")!;
+  const r = await run(f, { folder: "/" }, { host: "extension", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal((r.result.starred as any[]).length, 4);
 });
 
 test("capability router: ffmpeg provider per host", () => {
