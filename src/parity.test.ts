@@ -11,6 +11,7 @@ import { generateUi } from "./surfaces/ui.ts";
 import { generateExtension } from "./surfaces/extension.ts";
 import { resolveProvider, run } from "./kernel.ts";
 import { compileOne } from "./compile.ts";
+import { buildView } from "./viewers.ts";
 import type { OpCtx } from "./ops.ts";
 import type { Host } from "./registry.ts";
 
@@ -154,6 +155,58 @@ test("account.report: summarizes identity + usage in one call", async () => {
   assert.equal(r.ok, true, r.error);
   assert.ok((r.result.report as any)?.user, "report includes identity");
   assert.ok((r.result.report as any)?.usage, "report includes usage");
+});
+
+const EML = [
+  "From: Alice <alice@example.com>",
+  "To: Bob <bob@example.com>",
+  "Subject: Hello =?utf-8?B?8J+Riw==?=",
+  "Date: Mon, 1 Dec 2026 10:00:00 +0000",
+  "MIME-Version: 1.0",
+  'Content-Type: multipart/mixed; boundary="BB"',
+  "",
+  "--BB",
+  "Content-Type: text/plain",
+  "",
+  "plain body",
+  "--BB",
+  "Content-Type: text/html",
+  "",
+  "<p>hi <b>bob</b></p>",
+  "--BB",
+  'Content-Type: application/pdf; name="report.pdf"',
+  'Content-Disposition: attachment; filename="report.pdf"',
+  "Content-Transfer-Encoding: base64",
+  "",
+  "AAAA",
+  "--BB--",
+  "",
+].join("\n");
+
+test("viewer: parseEml reads headers, html body and attachments", () => {
+  const v: any = buildView(new TextEncoder().encode(EML), "mail.eml", "eml");
+  assert.equal(v.kind, "email");
+  assert.equal(v.from, "Alice <alice@example.com>");
+  assert.match(v.subject, /Hello/);
+  assert.match(v.html, /<b>bob<\/b>/);
+  assert.equal(v.text.trim(), "plain body");
+  assert.equal(v.attachments.length, 1);
+  assert.equal(v.attachments[0].name, "report.pdf");
+});
+
+test("viewer: a csv auto-detects into a table model", () => {
+  const v: any = buildView(new TextEncoder().encode("a,b\n1,2\n3,4"), "data.csv", "csv");
+  assert.equal(v.kind, "table");
+  assert.deepEqual(v.columns, ["a", "b"]);
+  assert.equal(v.rows.length, 2);
+});
+
+test("viewer: view.file wires fetch -> render on the extension host", async () => {
+  const f = byId("view.file")!;
+  const r = await run(f, { input: "x", kind: "text" }, { host: "extension", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.render, "pure");
+  assert.ok((r.result as any).view, "produces a view model");
 });
 
 test("grammar: foreach + when + templated with (the 73% loop case)", async () => {

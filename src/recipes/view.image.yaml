@@ -1,0 +1,12 @@
+# maturity: live — preview an image (png/jpg/gif/webp/svg) inline in the panel.
+id: view.image
+summary: Preview an image inline
+examples:
+  - drime view image 488163222
+effects: read
+needs: [api]
+args:
+  input: { type: string, desc: Drive id (or local path) of the image }
+steps:
+  - fetch
+  - { custom: render, with: { kind: image } }

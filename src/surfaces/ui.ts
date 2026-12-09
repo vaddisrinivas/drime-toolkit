@@ -11,6 +11,31 @@ const HOST = window.__HOST || "browser";
 const RUN_URL = window.__RUN_URL || "/run";
 const root = document.getElementById("app");
 
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+
+// Paint a view model (from the render op) into HTML. Untrusted email HTML renders in
+// a sandboxed iframe with scripts disabled, so a malicious .eml can't run anything.
+function renderView(v){
+  if(!v||!v.kind) return '';
+  if(v.kind==='email'){
+    const rows=[['From',v.from],['To',v.to],['Date',v.date],['Subject',v.subject]]
+      .map(r=>'<tr><td>'+r[0]+'</td><td>'+esc(r[1])+'</td></tr>').join('');
+    const body=v.html
+      ? '<iframe class="emlbody" sandbox srcdoc="'+esc(v.html)+'"></iframe>'
+      : '<pre class="emlbody">'+esc(v.text||'(no body)')+'</pre>';
+    const att=(v.attachments||[]).length
+      ? '<div class="att">Attachments: '+v.attachments.map(a=>esc(a.name)+' ('+a.size+' B)').join(', ')+'</div>' : '';
+    return '<div class="email"><table class="eh">'+rows+'</table>'+body+att+'</div>';
+  }
+  if(v.kind==='image') return '<img class="imgview" src="'+esc(v.dataUrl)+'" alt="'+esc(v.name||'image')+'">';
+  if(v.kind==='table'){
+    const h='<tr>'+(v.columns||[]).map(c=>'<th>'+esc(c)+'</th>').join('')+'</tr>';
+    const r=(v.rows||[]).map(row=>'<tr>'+row.map(c=>'<td>'+esc(c)+'</td>').join('')+'</tr>').join('');
+    return '<div class="tablewrap"><table class="grid">'+h+r+'</table></div>'+(v.truncated?'<div class="sub">(truncated)</div>':'');
+  }
+  return '<pre class="viewtext">'+esc(v.text)+'</pre>';
+}
+
 function field(key, spec) {
   const def = spec.default;
   if (spec.enum) {
@@ -40,24 +65,34 @@ for (const f of REG) {
     '<p>' + f.summary + '</p>' +
     '<form>' + Object.entries(props).map(([k,v]) => field(k,v)).join('') +
     '<button>Run on ' + HOST + '</button></form>' +
+    '<div class="view" hidden></div>' +
     '<pre class="out" hidden></pre>';
   const form = card.querySelector("form");
   const out = card.querySelector(".out");
+  const view = card.querySelector(".view");
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
     const input = {};
     new FormData(form).forEach((val, k) => { input[k] = val; });
     if (f.effects !== "read" && !confirm(f.effects + ' op "' + f.id + '" — proceed?')) return;
+    view.hidden = true; view.innerHTML = "";
     out.hidden = false; out.textContent = "running...";
     try {
       const r = await fetch(RUN_URL, { method:"POST", headers:{"content-type":"application/json"},
         body: JSON.stringify({ id: f.id, input }) });
       const j = await r.json();
-      out.textContent =
-        "host: " + j.host + "\\nproviders: " + JSON.stringify(j.providersUsed) +
-        "\\nok: " + j.ok + (j.error?("\\nerror: "+j.error):"") +
-        "\\nresult: " + JSON.stringify(j.result?.location ?? j.result?.entries ?? j.result?.format ?? j.result) +
-        "\\n\\n" + (j.log||[]).join("\\n");
+      if (j.ok && j.result && j.result.view) {
+        // a view.* feature returned a renderable model — paint it, hide the raw dump
+        out.hidden = true;
+        view.hidden = false;
+        view.innerHTML = renderView(j.result.view);
+      } else {
+        out.textContent =
+          "host: " + j.host + "\\nproviders: " + JSON.stringify(j.providersUsed) +
+          "\\nok: " + j.ok + (j.error?("\\nerror: "+j.error):"") +
+          "\\nresult: " + JSON.stringify(j.result?.location ?? j.result?.entries ?? j.result?.format ?? j.result) +
+          "\\n\\n" + (j.log||[]).join("\\n");
+      }
     } catch (err) { out.textContent = "backend not reachable (" + RUN_URL + "): " + err.message; }
   });
   root.appendChild(card);
@@ -76,6 +111,20 @@ const STYLE = /* css */ `
  input,select,textarea{display:block;width:100%;margin-top:4px;padding:7px;background:#0b0f14;border:1px solid #30363d;border-radius:6px;color:#e6edf3;font:inherit}
  button{margin-top:12px;padding:8px 16px;background:#238636;border:0;border-radius:6px;color:#fff;cursor:pointer}
  .out{margin-top:12px;background:#02050a;padding:12px;border-radius:6px;white-space:pre-wrap;color:#7ee787;font-size:12px}
+ .view{margin-top:12px}
+ .email{border:1px solid #30363d;border-radius:8px;overflow:hidden;background:#0d1117}
+ .eh{width:100%;border-collapse:collapse;font-size:12px}
+ .eh td{padding:6px 10px;border-bottom:1px solid #1b2330;vertical-align:top}
+ .eh td:first-child{color:#8b949e;width:72px;text-transform:uppercase;font-size:10px;letter-spacing:.04em}
+ .emlbody{width:100%;min-height:320px;border:0;background:#fff;margin:0}
+ pre.emlbody{background:#02050a;color:#c9d1d9;padding:12px;white-space:pre-wrap;min-height:0}
+ .att{padding:8px 10px;border-top:1px solid #1b2330;color:#adbac7;font-size:12px}
+ .imgview{max-width:100%;border-radius:6px;display:block}
+ .tablewrap{overflow:auto;max-height:420px;border:1px solid #30363d;border-radius:8px}
+ .grid{border-collapse:collapse;font-size:12px;width:100%}
+ .grid th,.grid td{border:1px solid #1b2330;padding:5px 9px;text-align:left;white-space:nowrap}
+ .grid th{background:#161b22;position:sticky;top:0;color:#adbac7}
+ .viewtext{background:#02050a;padding:12px;border-radius:6px;white-space:pre-wrap;color:#c9d1d9;font-size:12px;max-height:420px;overflow:auto}
 `;
 
 export function uiHtml(title: string, host: string, runUrl: string, reg = publicRegistry()) {

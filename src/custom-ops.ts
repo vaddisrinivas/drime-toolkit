@@ -7,6 +7,7 @@ import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { exec, type Op } from "./ops.ts";
+import { buildView } from "./viewers.ts";
 
 const onHosts =
   (...h: string[]) =>
@@ -81,4 +82,24 @@ const sharelink: Op = {
   ],
 };
 
-export const customOps: Record<string, Op> = Object.fromEntries([thumbnail, sharelink].map((o) => [o.id, o]));
+// Render fetched bytes into a typed view model (email/table/image/markdown/code).
+// Pure, so it resolves on every host; the UI/extension surfaces paint `payload.view`.
+const render: Op = {
+  id: "render",
+  providers: [
+    {
+      name: "pure",
+      supports: () => true,
+      async run(ctx, payload, input, cfg) {
+        const kind = cfg?.kind ?? input?.kind ?? "auto";
+        const bytes = (payload.bytes as Uint8Array) ?? new Uint8Array();
+        const name = payload.name ?? String(input?.input ?? "file");
+        const view = buildView(bytes, name, String(payload.format ?? ""), kind);
+        ctx.log(`render[pure]: ${view.kind} view for ${name} (${bytes.length} bytes)`);
+        return { ...payload, view };
+      },
+    },
+  ],
+};
+
+export const customOps: Record<string, Op> = Object.fromEntries([thumbnail, sharelink, render].map((o) => [o.id, o]));

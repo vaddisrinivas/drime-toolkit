@@ -1,0 +1,12 @@
+# maturity: live — read a markdown or text/code file formatted in the panel.
+id: view.markdown
+summary: View a markdown or text file formatted
+examples:
+  - drime view markdown 488163222
+effects: read
+needs: [api]
+args:
+  input: { type: string, desc: Drive id (or local path) of the markdown/text file }
+steps:
+  - fetch
+  - { custom: render, with: { kind: markdown } }
