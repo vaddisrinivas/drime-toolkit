@@ -1,4 +1,4 @@
-id: admin.usage
+id: account.usage
 summary: Show workspace storage usage
 effects: read
 needs: [api]

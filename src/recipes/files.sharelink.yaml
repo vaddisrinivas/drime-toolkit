@@ -1,5 +1,5 @@
 # Exercises the richer field types: an array (emails) and a nested object (policy).
-id: share.create
+id: files.sharelink
 summary: Create a share link
 examples:
   - drime share create report.pdf --emails a@x.com,b@x.com --expires 30d

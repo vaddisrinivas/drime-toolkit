@@ -117,8 +117,8 @@ test("custom step runs: media.thumbnail -> native:ffmpeg, real png", async () =>
   assert.equal(r.result.format, "png");
 });
 
-test("share.create: array/object flow through a real recipe (browser host)", async () => {
-  const f = byId("share.create")!;
+test("files.sharelink: array/object flow through a real recipe (browser host)", async () => {
+  const f = byId("files.sharelink")!;
   const r = await run(
     f,
     { path: "report.pdf", emails: "a@x.com,b@x.com", policy: '{"download":true}' },
