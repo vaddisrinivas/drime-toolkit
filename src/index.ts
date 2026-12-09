@@ -11,3 +11,8 @@ export { toJsonSchema } from "./jsonschema.ts";
 export { publicRegistry } from "./surface-data.ts";
 export * from "./types.ts"; // Host, Effects, Feature, NormStep, RunSpec, pipeline, schemaOf, flattenOps
 export { registry, byId, RECIPES_DIR } from "./registry.ts";
+// surfaces — generic over an injected registry + ops, so a wrapper composes public∪private
+export { buildCli } from "./surfaces/cli.ts";
+export { buildMcp } from "./surfaces/mcp.ts";
+export { generateUi, uiHtml } from "./surfaces/ui.ts";
+export { generateExtension } from "./surfaces/extension.ts";

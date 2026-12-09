@@ -1,8 +1,9 @@
 // SURFACE 1 — CLI. A loop over the registry. No per-feature code.
 import { registry, type Feature, type Host } from "../registry.ts";
 import { run, type RunResult } from "../kernel.ts";
+import type { Op } from "../ops.ts";
 
-export function buildCli(reg: Feature[] = registry) {
+export function buildCli(reg: Feature[] = registry, opts: { extraOps?: Record<string, Op>; drime?: any } = {}) {
   const index = new Map<string, Feature>();
   for (const f of reg) index.set(`${f.group} ${f.name}`, f);
 
@@ -49,6 +50,8 @@ export function buildCli(reg: Feature[] = registry) {
       return run(f, input, {
         host,
         bridge: process.env.DRIME_BRIDGE,
+        extraOps: opts.extraOps,
+        drime: opts.drime,
         confirm: async (feat) => {
           if (skip) return true;
           process.stdout.write(`  [confirm] ${feat.effects} op "${feat.id}" — proceeding (proof auto-yes; real CLI prompts here)\n`);
