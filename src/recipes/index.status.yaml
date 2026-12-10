@@ -1,0 +1,16 @@
+# maturity: live — instant local read of index health: entry count, last sync
+# time, and current drift (seconds since the last sync watermark). No API call.
+id: index.status
+summary: Show index entry count, last sync time and current drift
+examples:
+  - drime index status
+effects: read
+needs: [fs]
+providers: [native:fs]
+options:
+  index:
+    type: string
+    optional: true
+    desc: Index file path (default $DRIME_INDEX or ~/.drime/index.json)
+steps:
+  - { custom: indexStatus, with: { path: "{{input.index}}" } }

@@ -182,12 +182,40 @@ install + auto-update for non-technical users. Firefox accepts signed self-hoste
 
 ## Features
 
-**64 features, every one implemented** and exposed on all four surfaces — accounts,
-workspace admin, files, storage cleanup, media conversion, backup, sharing, and viewers.
-No stubs: a test
-(`catalog: public ships NO stubs`) fails the build if a recipe isn't actually implemented,
-and a runtime-parity test fails if any op can't resolve on `cli`, `daemon`, `browser` or
-`extension`. Browse them with `npm run cli`.
+**70 features, every one implemented** and exposed on all four surfaces — accounts,
+workspace admin, files, storage cleanup, media conversion, backup, sharing, viewers, and
+a local file index. No stubs: a test (`catalog: public ships NO stubs`) fails the build if
+a recipe isn't actually implemented, and a runtime-parity test fails if any op can't
+resolve on `cli`, `daemon`, `browser` or `extension` (the local-index ops are the one
+exception — see below). Browse them with `npm run cli`.
+
+### Local file index — instant lookup, delta since last sync
+
+The only **stateful** capability: a persistent local mirror of your drive (`src/index-store.ts`)
+so lookups are instant and you can see exactly what changed. It touches the local
+filesystem, so these ops run on `cli`/`daemon` only (like the `native:fs` providers in
+`ops.ts`); on `browser`/`extension` they have no provider, by design. The crawl, backup
+and restore use **only** the official API (`list` / `uploadFile` / `downloadBytes` /
+`ensureFolder`); deltas are computed client-side because Drime has no server-side changes
+endpoint.
+
+```bash
+drime index build                 # full crawl → ~/.drime/index.json (override: --index <path> or $DRIME_INDEX)
+drime index find invoice          # INSTANT local lookup by name/path substring — no API call
+drime index find '*.pdf'          # simple glob (* and ?)
+drime index sync                  # re-crawl, report +added ~modified -deleted since last sync, then back up
+drime index status                # entry count, last sync time, current drift
+drime index backup                # upload the index to the hidden .drime-index/ folder on Drime
+drime index restore               # pull it back down
+```
+
+| recipe | effects | what it does |
+|--------|---------|--------------|
+| `index.build` | write | full recursive crawl → persistent local JSON (`{id,name,path,parent_id,size,hash,updated_at,type}`) |
+| `index.find <query>` | read | instant local lookup by name/path substring or simple glob — no API |
+| `index.sync` | write | incremental re-crawl, added/modified/deleted delta vs the `lastSync` watermark, new watermark, auto-backup |
+| `index.status` | read | entry count, `lastSync`, and current drift |
+| `index.backup` / `index.restore` | write | push/pull the index JSON to/from the hidden `.drime-index/` folder |
 
 ## Extending
 
@@ -209,7 +237,8 @@ src/
   kernel.ts        the one runtime (router + effects gate + step executor)
   compile.ts       YAML → Feature[] compiler (meta-schema validated)
   ops.ts           the typed verb library + their providers
-  custom-ops.ts    escape-hatch ops (thumbnail, sharelink, render)
+  custom-ops.ts    escape-hatch ops (thumbnail, sharelink, render, index.*)
+  index-store.ts   the local file-index store (crawl, find, delta, load/save)
   viewers.ts       pure file→view-model parsers (.eml, csv, image, …)
   surfaces/        cli · mcp · ui · extension — each a generic function of the registry
   sdk/             the Drime Cloud client (official endpoints; types generated from spec/)

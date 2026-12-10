@@ -1,0 +1,16 @@
+# maturity: live — restore the index from the hidden .drime-index/ folder on Drime
+# back to the local path (downloadBytes, official API).
+id: index.restore
+summary: Restore the local index from the .drime-index folder on Drime
+examples:
+  - drime index restore
+effects: write
+needs: [api, fs]
+providers: [native:fs]
+options:
+  index:
+    type: string
+    optional: true
+    desc: Index file path (default $DRIME_INDEX or ~/.drime/index.json)
+steps:
+  - { custom: indexRestore, with: { path: "{{input.index}}" } }
