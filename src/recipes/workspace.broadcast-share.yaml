@@ -1,0 +1,24 @@
+# maturity: live — spec-backed (POST /file-entries/{id}/shareable-link; folder resolved in the given workspace via /drive/file-entries?workspaceId=)
+id: workspace.broadcast-share
+summary: Mint a public share link for a folder, reachable from every workspace/account
+examples:
+  - drime workspace broadcast-share "Shared"
+  - drime workspace broadcast-share "Shared" --workspace 1873 --allow-download false
+effects: write
+needs: [api]
+providers: [api]
+args:
+  folder: { type: string, desc: folder path to share (within the source workspace) }
+options:
+  workspace: { type: number, default: 0, desc: source workspace id (0 = personal default) }
+  expires: { type: string, optional: true, desc: link expiry as an ISO date }
+  password: { type: string, optional: true, desc: optional link password }
+  allow-download: { type: boolean, default: true, desc: allow downloads via the link }
+steps:
+  - op: wsshare
+    with:
+      workspaceId: "{{input.workspace}}"
+      folder: "{{input.folder}}"
+      expires: "{{input.expires}}"
+      password: "{{input.password}}"
+      allowDownload: "{{input.allow-download}}"

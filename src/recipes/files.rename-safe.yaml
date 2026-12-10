@@ -1,0 +1,13 @@
+# maturity: live — collision-free filename for a folder (POST /entry/getAvailableName).
+# "report.pdf" -> "report (1).pdf" when the name is already taken.
+id: files.rename-safe
+summary: Get a collision-free filename for a destination folder
+examples:
+  - drime files rename-safe Documents report.pdf
+effects: read
+needs: [api]
+args:
+  folder: { type: string, desc: Destination folder path or id }
+  name: { type: string, desc: Desired filename }
+steps:
+  - { op: availname, with: { folder: "{{input.folder}}", name: "{{input.name}}" } }

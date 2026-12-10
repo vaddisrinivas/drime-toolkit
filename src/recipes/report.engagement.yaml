@@ -1,0 +1,19 @@
+# maturity: live — composite over the tracking endpoints: list every tracked file
+# (GET /track/all), pull its per-view log (GET /track/infos/{id}), and assemble a
+# views/downloads table. No new op code — trackls + foreach trackstats, whose rows
+# accumulate into `files`, exactly like files.bulk-share collects links.
+id: report.engagement
+summary: Engagement report — views/downloads across every tracked file
+examples:
+  - drime report engagement
+effects: read
+needs: [api]
+providers: [api]
+steps:
+  - op: trackls
+    as: tracked
+  - foreach: vars.tracked.entries
+    as: f
+    do:
+      - op: trackstats
+        with: { id: "{{item.id}}", name: "{{item.name}}" }

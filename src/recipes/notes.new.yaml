@@ -1,0 +1,13 @@
+# maturity: live — net-new workflow over a spec-backed op (POST /notes/create)
+id: notes.new
+summary: Create a new Drime note
+examples:
+  - drime notes new --title "Ideas" --body "Ship the notes recipes"
+effects: write
+needs: [api]
+args:
+  title: { type: string, desc: Note title }
+options:
+  body: { type: string, default: "", desc: Note body text }
+steps:
+  - { op: notecreate, with: { title: "{{input.title}}", body: "{{input.body}}" } }

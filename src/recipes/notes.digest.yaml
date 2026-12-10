@@ -1,0 +1,10 @@
+# maturity: live — pure composer over GET /notes (concatenates every note to markdown)
+id: notes.digest
+summary: Fold every note into one markdown document
+examples:
+  - drime notes digest
+effects: read
+needs: [api]
+steps:
+  - { op: notesdigest, as: d }
+  - { op: set, with: { entries: "{{vars.d.entries}}", markdown: "{{vars.d.markdown}}", view: "{{vars.d.view}}" } }

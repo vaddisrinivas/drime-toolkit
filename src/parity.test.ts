@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { registry, byId } from "./registry.ts";
 import { buildCli } from "./surfaces/cli.ts";
 import { buildMcp } from "./surfaces/mcp.ts";
@@ -241,6 +241,159 @@ test("workspace.usage: reuses the space-usage op", async () => {
   assert.equal(r.ok, true, r.error);
   assert.equal(r.providersUsed.usage, "api");
   assert.ok((r.result.usage as any).usedGB >= 0, "surfaces a usage figure");
+});
+
+test("track.on / track.off: POST /track/setTracked toggles the flag (simulated)", async () => {
+  const on = await run(byId("track.on")!, { id: 487159699 }, { host: "extension", confirm: () => true });
+  assert.equal(on.ok, true, on.error);
+  assert.equal(on.providersUsed.trackset, "api");
+  assert.deepEqual((on.result.tracked as any[])[0], { id: 487159699, tracked: true });
+
+  const off = await run(byId("track.off")!, { id: 487159699 }, { host: "cli", confirm: () => true });
+  assert.equal(off.ok, true, off.error);
+  assert.deepEqual((off.result.tracked as any[])[0], { id: 487159699, tracked: false });
+});
+
+test("track.ls: GET /track/all lists tracked files with view/download counts", async () => {
+  const r = await run(byId("track.ls")!, {}, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.trackls, "api");
+  const entries = r.result.entries as any[];
+  assert.equal(entries.length, 2);
+  assert.ok(entries.every((e) => "views" in e && "downloads" in e), "each row carries views + downloads");
+  assert.equal(entries[0].views, 15);
+});
+
+test("track.stats: GET /track/infos/{id} returns counts + event log for one file", async () => {
+  const r = await run(byId("track.stats")!, { id: 487159699 }, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.trackstats, "api");
+  const s = r.result.stats as any;
+  assert.equal(s.id, 487159699);
+  assert.equal(s.views, 2); // two view events in the simulated log
+  assert.equal(s.downloads, 1); // one download event
+  assert.equal(s.events.length, 3);
+  assert.equal(s.events[0].action, "view");
+});
+
+test("report.engagement: composite assembles a views/downloads table over all tracked files", async () => {
+  const r = await run(byId("report.engagement")!, {}, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.trackls, "api");
+  assert.equal(r.providersUsed.trackstats, "api"); // the per-file loop fired
+  const files = r.result.files as any[];
+  assert.equal(files.length, 2, "one row per tracked file");
+  assert.ok(files.every((f) => "id" in f && "name" in f && "views" in f && "downloads" in f), "each row is a table entry");
+  assert.equal(files[0].name, "proposal.pdf");
+  assert.equal(files[0].views, 2); // counts derived from the per-file event log
+});
+
+// ---- workspace FAMILY power recipes (cross-workspace) ----
+test("workspace.provision: creates a workspace then seeds the folder skeleton", async () => {
+  const f = byId("workspace.provision")!;
+  const r = await run(f, { name: "Grandma" }, { host: "extension", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.wscreate, "api");
+  assert.equal(r.providersUsed.wsmkdir, "api");
+  assert.equal((r.result.workspace as any).name, "Grandma");
+  const created = r.result.created as any[];
+  assert.equal(created.length, 3, "default skeleton has 3 folders");
+  assert.ok(created.every((c) => c.workspaceId === (r.result.workspace as any).id), "every folder lands in the new workspace");
+});
+
+test("workspace.provision: honours a custom --folders list", async () => {
+  const f = byId("workspace.provision")!;
+  const r = await run(f, { name: "Kids", folders: "Documents,Photos,Homework" }, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.deepEqual((r.result.created as any[]).map((c) => c.path), ["Documents", "Photos", "Homework"]);
+});
+
+test("workspace.report: one usage+files row per workspace", async () => {
+  const f = byId("workspace.report")!;
+  const r = await run(f, {}, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.workspaces, "api");
+  assert.equal(r.providersUsed.wsstats, "api");
+  const report = r.result.report as any[];
+  assert.equal(report.length, 2, "two simulated workspaces -> two rows");
+  assert.ok(report.every((w) => "usedGB" in w && "files" in w && "name" in w), "each row carries usage + file stats");
+});
+
+test("workspace.clone-structure: recreates the source tree in every destination", async () => {
+  const f = byId("workspace.clone-structure")!;
+  const r = await run(f, { src: 1873, dst: "1874,1875" }, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.wstree, "api");
+  assert.equal(r.providersUsed.wsmkdir, "api");
+  const created = r.result.created as any[];
+  // 4 simulated source folders x 2 destinations
+  assert.equal(created.length, 8);
+  assert.deepEqual([...new Set(created.map((c) => c.workspaceId))], [1874, 1875]);
+});
+
+test("workspace.broadcast-share: mints a public link for the folder", async () => {
+  const f = byId("workspace.broadcast-share")!;
+  const r = await run(f, { folder: "Shared" }, { host: "extension", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.wsshare, "api");
+  const shares = r.result.shares as any[];
+  assert.equal(shares.length, 1);
+  assert.ok(String(shares[0].url).includes("/drive/s/"), "surfaces a public share url");
+});
+
+// ---- vault: structural / metadata recipes (no plaintext, no passphrase) ----
+test("vault.status: GET /vault returns metadata (salt/iv/check), never decrypts", async () => {
+  const r = await run(byId("vault.status")!, {}, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.vaultStatus, "api");
+  const vault = r.result.vault as any;
+  assert.equal(vault.id, 993);
+  assert.ok(vault.salt && vault.iv && vault.check, "exposes salt/iv/check for client-side key derivation");
+  assert.equal(r.result.onboarded, true);
+});
+
+test("vault.create: POST /vault/create, write-gated, returns the vault", async () => {
+  const f = byId("vault.create")!;
+  const denied = await run(f, {}, { host: "cli", confirm: () => false });
+  assert.equal(denied.ok, false);
+  assert.match(denied.error!, /confirm/);
+  const r = await run(f, {}, { host: "extension", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.vaultCreate, "api");
+  assert.equal((r.result.vault as any).id, 993);
+});
+
+test("vault.ls: lists ciphertext references with encrypted flag (simulated)", async () => {
+  const r = await run(byId("vault.ls")!, {}, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.vaultLs, "api");
+  const entries = r.result.entries as any[];
+  assert.equal(entries.length, 2);
+  assert.ok(entries.every((e) => "encrypted" in e && "iv" in e && "hash" in e), "each row carries encrypted/iv/hash");
+  assert.equal(entries[0].encrypted, true);
+});
+
+test("vault.mv: POST /vault/file-entries/move accumulates moved refs", async () => {
+  const r = await run(byId("vault.mv")!, { ids: "111346,111348", to: 111347 }, { host: "extension", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.vaultMove, "api");
+  const moved = (r.result.moved as any[])[0];
+  assert.deepEqual(moved.entryIds, [111346, 111348]);
+  assert.equal(moved.to, 111347);
+});
+
+test("vault.rm: destructive, confirm-gated, defaults to soft-delete", async () => {
+  const f = byId("vault.rm")!;
+  const denied = await run(f, { ids: "111344" }, { host: "cli", confirm: () => false });
+  assert.equal(denied.ok, false);
+  assert.match(denied.error!, /confirm/);
+  const soft = await run(f, { ids: "111344" }, { host: "cli", confirm: () => true });
+  assert.equal(soft.ok, true, soft.error);
+  assert.equal(soft.providersUsed.vaultDelete, "api");
+  assert.deepEqual((soft.result.deleted as any[])[0].entryIds, [111344]);
+  assert.equal((soft.result.deleted as any[])[0].deleteForever, false, "defaults to the least-destructive option");
+  const hard = await run(f, { ids: "111344,111345", forever: true }, { host: "cli", confirm: () => true });
+  assert.equal((hard.result.deleted as any[])[0].deleteForever, true);
 });
 
 const EML = [
@@ -518,6 +671,223 @@ test("resolveIndexPath: flag > DRIME_INDEX env > default", () => {
   assert.equal(resolveIndexPath("/x/a.json", {}), "/x/a.json");
   assert.equal(resolveIndexPath(undefined, { DRIME_INDEX: "/y/b.json" }), "/y/b.json");
   assert.match(resolveIndexPath(undefined, {}), /\.drime\/index\.json$/);
+});
+
+// ---- file-operation recipes over newly-exploited documented endpoints ----
+test("files.unzip: POST /file-entries/{id}/extract (write, gated, simulated)", async () => {
+  const f = byId("files.unzip")!;
+  const denied = await run(f, { id: 486487814, to: "Unpacked" }, { host: "cli", confirm: () => false });
+  assert.equal(denied.ok, false);
+  assert.match(denied.error!, /confirm/);
+  const r = await run(f, { id: 486487814, to: "Unpacked" }, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.extract, "api");
+  assert.equal((r.result.extracted as any).status, "success");
+  assert.equal((r.result.extracted as any).id, 486487814);
+});
+
+test("files.convert: POST /entry/convert (write, simulated)", async () => {
+  const f = byId("files.convert")!;
+  const r = await run(f, { id: 488163222, to: "png" }, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.convert, "api");
+  assert.equal((r.result.converted as any).to, "png");
+  assert.equal((r.result.converted as any).simulated, true);
+});
+
+test("files.verify: POST /file-entries/{id}/verify-integrity (read)", async () => {
+  const f = byId("files.verify")!;
+  const sha = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08";
+  const r = await run(f, { id: 488163222, sha256: sha }, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.verify, "api");
+  assert.equal((r.result.integrity as any).verified, true);
+  assert.equal((r.result.integrity as any).serverHash, sha);
+});
+
+test("files.metadata: POST /file-entries/{id}/metadata sets provided keys (write)", async () => {
+  const f = byId("files.metadata")!;
+  const r = await run(f, { id: 488163222, "last-modified": 1712345678000 }, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.metadata, "api");
+  assert.equal((r.result.metadata as any).updated, true);
+  assert.deepEqual((r.result.metadata as any).keys, ["lastModified"]);
+});
+
+test("files.dedupe-check: node crypto hashes a local file, then checks existence (local-only)", async () => {
+  const f = byId("files.dedupe-check")!;
+  const p = join(tmpdir(), "dedupe-" + Date.now() + ".bin");
+  writeFileSync(p, "hello dedupe");
+  const r = await run(f, { path: p }, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.dedupeCheck, "native:fs");
+  assert.match(String(r.result.fileHash), /^[0-9a-f]{64}$/);
+  assert.equal(r.result.exists, false);
+  // local-only: no provider on the extension host
+  const ctx: OpCtx = { host: "extension", log() {}, vars: {}, providersUsed: {} };
+  assert.equal(resolveProvider("dedupeCheck", "extension", ctx), undefined);
+});
+
+test("files.path: GET /folders/{hash}/path returns a breadcrumb (read)", async () => {
+  const f = byId("files.path")!;
+  const r = await run(f, { hash: "7Hk2pQ" }, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.folderpath, "api");
+  assert.ok((r.result.breadcrumb as any[]).length >= 1);
+  assert.equal(r.result.pathString, "folder");
+});
+
+test("files.count: GET /folders/{id}/count returns a count (read)", async () => {
+  const f = byId("files.count")!;
+  const r = await run(f, { folder: "Documents" }, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.foldercount, "api");
+  assert.equal(r.result.count, 16);
+});
+
+test("files.rename-safe: POST /entry/getAvailableName suggests a collision-free name (read)", async () => {
+  const f = byId("files.rename-safe")!;
+  const r = await run(f, { folder: "Documents", name: "report.pdf" }, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.availname, "api");
+  assert.equal(r.result.requested, "report.pdf");
+  assert.equal(r.result.available, "report (1).pdf");
+});
+
+test("storage.dedupe-sweep: groups by hash, trashes the extra copy (destructive, gated)", async () => {
+  const f = byId("storage.dedupe-sweep")!;
+  const denied = await run(f, { folder: "/" }, { host: "cli", confirm: () => false });
+  assert.equal(denied.ok, false);
+  assert.match(denied.error!, /confirm/);
+  const r = await run(f, { folder: "/" }, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.walk, "api");
+  assert.equal(r.providersUsed.dedupeScan, "pure");
+  // ids 11 & 13 share hash "sha-dup-a" -> one duplicate group, one extra copy trashed
+  assert.equal((r.result.duplicateGroups as any[]).length, 1);
+  assert.equal((r.result.extras as any[]).length, 1);
+  assert.equal((r.result.trashed as any[]).length, 1);
+  assert.equal((r.result.trashed as any[])[0].id, 13);
+});
+
+test("backup.3-2-1: upload -> verify-integrity -> copy into a second folder (write)", async () => {
+  const f = byId("backup.3-2-1")!;
+  const r = await run(f, { input: "x", second: "Backups/2026" }, { host: "browser", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.upload, "api");
+  assert.equal(r.providersUsed.verify, "api");
+  assert.equal(r.providersUsed.copy, "api");
+  assert.equal((r.result.integrity as any).verified, true);
+  assert.equal((r.result.copied as any[]).length, 1);
+  assert.equal((r.result.copied as any[])[0].to, "Backups/2026");
+});
+
+test("notes.ls: lists notes via the simulated GET /notes path", async () => {
+  const r = await run(byId("notes.ls")!, {}, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.noteslist, "api");
+  const entries = r.result.entries as any[];
+  assert.ok(entries.length >= 1, "returns notes");
+  assert.ok("title" in entries[0] && "body" in entries[0], "note shape");
+});
+
+test("notes.get: fetches one note by id (simulated GET /getNote/{id})", async () => {
+  const r = await run(byId("notes.get")!, { id: 2 }, { host: "browser", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.noteget, "api");
+  assert.equal((r.result.entry as any).id, 2);
+});
+
+test("notes.new: creates a note (simulated POST /notes/create)", async () => {
+  const r = await run(byId("notes.new")!, { title: "Ship it", body: "ok" }, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.notecreate, "api");
+  assert.equal((r.result.entry as any).title, "Ship it");
+});
+
+test("notes.digest: folds every note into one markdown document (pure)", async () => {
+  const r = await run(byId("notes.digest")!, {}, { host: "extension", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.notesdigest, "pure");
+  const view = r.result.view as any;
+  assert.equal(view.kind, "markdown");
+  assert.match(r.result.markdown as string, /# Notes digest/);
+  assert.match(r.result.markdown as string, /## /); // at least one note heading
+});
+
+test("notify.inbox: lists recent notifications (simulated GET /notifications)", async () => {
+  const r = await run(byId("notify.inbox")!, { limit: 1 }, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.notifications, "api");
+  const entries = r.result.entries as any[];
+  assert.equal(entries.length, 1, "limit honored");
+  assert.ok("read" in entries[0], "notification shape");
+});
+
+// ---- sync.folder (one-way local -> Drive, over the local index) ----
+test("sync.folder: added -> idempotent skip -> update on change; dry-run persists nothing", async () => {
+  const root = mkdtempSync(join(tmpdir(), "drime-sync-"));
+  mkdirSync(join(root, "sub"));
+  writeFileSync(join(root, "a.txt"), "aaa");
+  writeFileSync(join(root, "sub", "b.txt"), "bbbb");
+  const index = tmpIndex();
+
+  // first run: both files are new -> uploaded (simulated), recorded under the remote folder
+  const r1 = await run(byId("sync.folder")!, { local: root, remote: "Backups/phone", index }, { host: "cli", confirm: () => true });
+  assert.equal(r1.ok, true, r1.error);
+  assert.equal(r1.providersUsed.syncFolder, "native:fs");
+  assert.deepEqual(r1.result.counts, { added: 2, updated: 0, skipped: 0 });
+  const after1 = await loadIndex(index);
+  assert.ok(after1.entries.some((e) => e.path === "Backups/phone/a.txt"), "records a.txt under the remote folder");
+  assert.ok(after1.entries.some((e) => e.path === "Backups/phone/sub/b.txt"), "records nested sub/b.txt");
+
+  // second run: nothing changed -> all skipped
+  const r2 = await run(byId("sync.folder")!, { local: root, remote: "Backups/phone", index }, { host: "cli", confirm: () => true });
+  assert.deepEqual(r2.result.counts, { added: 0, updated: 0, skipped: 2 });
+
+  // change a.txt (size differs) -> exactly one update, the other still skipped
+  writeFileSync(join(root, "a.txt"), "aaaaaaaa");
+  const r3 = await run(byId("sync.folder")!, { local: root, remote: "Backups/phone", index }, { host: "cli", confirm: () => true });
+  assert.deepEqual(r3.result.counts, { added: 0, updated: 1, skipped: 1 });
+
+  // dry-run: a new file is planned as added but the index is left untouched
+  writeFileSync(join(root, "c.txt"), "c");
+  const before = (await loadIndex(index)).entries.length;
+  const dry = await run(byId("sync.folder")!, { local: root, remote: "Backups/phone", index, "dry-run": true }, { host: "cli", confirm: () => true });
+  assert.equal(dry.ok, true, dry.error);
+  assert.equal(dry.result.dryRun, true);
+  assert.deepEqual(dry.result.counts, { added: 1, updated: 0, skipped: 2 });
+  assert.equal((await loadIndex(index)).entries.length, before, "dry-run persists nothing");
+});
+
+test("sync.folder is cli/daemon-only (no provider on the extension host)", () => {
+  const ctx: OpCtx = { host: "extension", log() {}, vars: {}, providersUsed: {} };
+  assert.equal(resolveProvider("syncFolder", "extension", ctx), undefined);
+  assert.equal(resolveProvider("syncFolder", "daemon", { ...ctx, host: "daemon" })?.name, "native:fs");
+});
+
+// ---- media.contact-sheet (thumbnail every image/video, stitch into one sheet) ----
+test("media.contact-sheet: stitches image/video thumbnails into one real PNG (cli + ffmpeg)", async () => {
+  const r = await run(byId("media.contact-sheet")!, { folder: "Photos" }, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.contactSheet, "native:ffmpeg");
+  assert.equal(r.result.count, 4, "4 image/video entries (the pdf is excluded)");
+  assert.equal(r.result.columns, 2); // ceil(sqrt(4))
+  assert.equal(r.result.format, "png");
+  assert.ok((r.result.bytes as Uint8Array).length > 0, "produced a real tiled PNG");
+  assert.ok(r.result.location, "the sheet was uploaded");
+});
+
+test("media.contact-sheet: honours --columns and is a wasm no-op on the extension host", async () => {
+  const wide = await run(byId("media.contact-sheet")!, { folder: "Photos", columns: 4 }, { host: "cli", confirm: () => true });
+  assert.equal(wide.ok, true, wide.error);
+  assert.equal(wide.result.columns, 4);
+  assert.equal(wide.result.rows, 1); // 4 entries, 4 cols
+
+  const ext = await run(byId("media.contact-sheet")!, { folder: "Photos" }, { host: "extension", confirm: () => true });
+  assert.equal(ext.ok, true, ext.error);
+  assert.equal(ext.providersUsed.contactSheet, "wasm:ffmpeg");
+  assert.equal(ext.result.format, "png");
 });
 
 test("effects gate blocks when confirm denies (write only)", async () => {

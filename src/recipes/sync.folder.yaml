@@ -1,0 +1,31 @@
+# maturity: live — one-way local -> Drime sync over the stateful local index.
+# Walks a local directory, diffs each file against the index (size + mtime vs the
+# stored updated_at), uploads new/changed files (ensureFolder + uploadFile), skips
+# unchanged ones and refreshes the index so the next run skips them too. Local fs,
+# so native:fs only (cli/daemon), mirroring index.* and the other native:fs providers.
+id: sync.folder
+summary: One-way sync a local folder up to Drime (upload new/changed, skip unchanged)
+examples:
+  - drime sync folder ./photos Backups/photos
+  - drime sync folder ./photos Backups/photos --dry-run
+effects: write
+needs: [api, fs]
+providers: [native:fs]
+args:
+  local:
+    type: string
+    desc: Local directory to sync up
+  remote:
+    type: string
+    desc: Destination Drive folder (created if missing)
+options:
+  dry-run:
+    type: boolean
+    default: false
+    desc: Report what would change without uploading or touching the index
+  index:
+    type: string
+    optional: true
+    desc: Index file path (default $DRIME_INDEX or ~/.drime/index.json)
+steps:
+  - { custom: syncFolder, with: { local: "{{input.local}}", remote: "{{input.remote}}", dry-run: "{{input.dry-run}}", index: "{{input.index}}" } }

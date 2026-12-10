@@ -1,0 +1,23 @@
+# maturity: live — set file metadata without re-uploading (POST /file-entries/{id}/metadata).
+# The official API exposes no GET for metadata, so this recipe only *sets* it (write).
+# At least one of --last-modified / --exif / --live-photo-cid must be given.
+id: files.metadata
+summary: Set file metadata (modification time, EXIF, Live Photo id)
+examples:
+  - drime files metadata 488163222 --last-modified 1712345678000
+  - drime files metadata 488163222 --exif '{"Make":"Apple"}'
+effects: write
+needs: [api]
+args:
+  id: { type: number, desc: Entry id of the file }
+options:
+  last-modified: { type: number, optional: true, desc: Original mtime, Unix epoch milliseconds }
+  exif: { type: string, optional: true, desc: EXIF metadata as JSON or base64-encoded JSON }
+  live-photo-cid: { type: string, optional: true, desc: Apple Live Photo content identifier }
+steps:
+  - op: metadata
+    with:
+      id: "{{input.id}}"
+      lastModified: "{{input.last-modified}}"
+      exifData: "{{input.exif}}"
+      livePhotoCID: "{{input.live-photo-cid}}"

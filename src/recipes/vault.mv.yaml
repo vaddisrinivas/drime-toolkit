@@ -1,0 +1,16 @@
+# maturity: live — spec-backed (POST /vault/file-entries/move)
+# Reorganizes ciphertext references between vault folders. No plaintext is touched.
+id: vault.mv
+summary: Move vault entries into another vault folder (operates on ciphertext references)
+examples:
+  - drime vault mv 111346 111347
+  - drime vault mv --ids 111346,111348 --to 111347
+effects: write
+needs: [api]
+providers: [api]
+args:
+  ids: { type: array, items: { type: number }, desc: Vault entry ids to move }
+  to: { type: number, desc: Destination vault folder id }
+steps:
+  - op: vaultMove
+    with: { ids: "{{input.ids}}", to: "{{input.to}}" }
