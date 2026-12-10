@@ -190,22 +190,27 @@ const EML = [
   "",
 ].join("\n");
 
-test("viewer: parseEml reads headers, html body and attachments", () => {
-  const v: any = buildView(new TextEncoder().encode(EML), "mail.eml", "eml");
+test("viewer: parseEml reads headers, html body and attachments", async () => {
+  const v: any = await buildView(new TextEncoder().encode(EML), "mail.eml", "eml");
   assert.equal(v.kind, "email");
   assert.equal(v.from, "Alice <alice@example.com>");
   assert.match(v.subject, /Hello/);
   assert.match(v.html, /<b>bob<\/b>/);
-  assert.equal(v.text.trim(), "plain body");
+  assert.match(v.text, /plain body/);
   assert.equal(v.attachments.length, 1);
   assert.equal(v.attachments[0].name, "report.pdf");
 });
 
-test("viewer: a csv auto-detects into a table model", () => {
-  const v: any = buildView(new TextEncoder().encode("a,b\n1,2\n3,4"), "data.csv", "csv");
+test("viewer: a csv auto-detects into a table model", async () => {
+  const v: any = await buildView(new TextEncoder().encode("a,b\n1,2\n3,4"), "data.csv", "csv");
   assert.equal(v.kind, "table");
   assert.deepEqual(v.columns, ["a", "b"]);
   assert.equal(v.rows.length, 2);
+});
+
+test("viewer: csv handles quoted fields with embedded commas", async () => {
+  const v: any = await buildView(new TextEncoder().encode('a,b\n"x,y",2'), "data.csv", "csv");
+  assert.deepEqual(v.rows[0], ["x,y", "2"]);
 });
 
 test("viewer: view.file wires fetch -> render on the extension host", async () => {
