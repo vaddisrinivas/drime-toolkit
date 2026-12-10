@@ -134,6 +134,11 @@ export function createDrime(opts: DrimeOptions = {}) {
   const core = { request, paginate, list, upload, url, base, workspaceId, fetch: doFetch, appOrigin: new URL(base).origin, authHeaders: auth };
   return {
     ...core,
+    /** A client bound to a DIFFERENT workspace (same token/base/fetch). The constructor
+     *  fixes workspaceId, but cross-workspace recipes (provision/report/clone/broadcast)
+     *  must target many; this re-binds so list/upload/ensureFolder/space-usage all carry
+     *  the right `workspaceId` query param. Cheap: no new auth, shares the retry policy. */
+    withWorkspace: (id: number) => createDrime({ ...opts, workspaceId: Number(id) || 0 }),
     /** Auto simple/multipart upload (multipart at >= 5 MiB). */
     uploadFile: (data: up.UploadInput, name: string, o?: up.UploadOptions) => up.uploadFile(core, data, name, o),
     /** Download by entry id or hash; returns the streaming Response. */

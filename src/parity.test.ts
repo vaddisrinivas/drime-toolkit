@@ -243,6 +243,59 @@ test("workspace.usage: reuses the space-usage op", async () => {
   assert.ok((r.result.usage as any).usedGB >= 0, "surfaces a usage figure");
 });
 
+// ---- workspace FAMILY power recipes (cross-workspace) ----
+test("workspace.provision: creates a workspace then seeds the folder skeleton", async () => {
+  const f = byId("workspace.provision")!;
+  const r = await run(f, { name: "Grandma" }, { host: "extension", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.wscreate, "api");
+  assert.equal(r.providersUsed.wsmkdir, "api");
+  assert.equal((r.result.workspace as any).name, "Grandma");
+  const created = r.result.created as any[];
+  assert.equal(created.length, 3, "default skeleton has 3 folders");
+  assert.ok(created.every((c) => c.workspaceId === (r.result.workspace as any).id), "every folder lands in the new workspace");
+});
+
+test("workspace.provision: honours a custom --folders list", async () => {
+  const f = byId("workspace.provision")!;
+  const r = await run(f, { name: "Kids", folders: "Documents,Photos,Homework" }, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.deepEqual((r.result.created as any[]).map((c) => c.path), ["Documents", "Photos", "Homework"]);
+});
+
+test("workspace.report: one usage+files row per workspace", async () => {
+  const f = byId("workspace.report")!;
+  const r = await run(f, {}, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.workspaces, "api");
+  assert.equal(r.providersUsed.wsstats, "api");
+  const report = r.result.report as any[];
+  assert.equal(report.length, 2, "two simulated workspaces -> two rows");
+  assert.ok(report.every((w) => "usedGB" in w && "files" in w && "name" in w), "each row carries usage + file stats");
+});
+
+test("workspace.clone-structure: recreates the source tree in every destination", async () => {
+  const f = byId("workspace.clone-structure")!;
+  const r = await run(f, { src: 1873, dst: "1874,1875" }, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.wstree, "api");
+  assert.equal(r.providersUsed.wsmkdir, "api");
+  const created = r.result.created as any[];
+  // 4 simulated source folders x 2 destinations
+  assert.equal(created.length, 8);
+  assert.deepEqual([...new Set(created.map((c) => c.workspaceId))], [1874, 1875]);
+});
+
+test("workspace.broadcast-share: mints a public link for the folder", async () => {
+  const f = byId("workspace.broadcast-share")!;
+  const r = await run(f, { folder: "Shared" }, { host: "extension", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.wsshare, "api");
+  const shares = r.result.shares as any[];
+  assert.equal(shares.length, 1);
+  assert.ok(String(shares[0].url).includes("/drive/s/"), "surfaces a public share url");
+});
+
 const EML = [
   "From: Alice <alice@example.com>",
   "To: Bob <bob@example.com>",

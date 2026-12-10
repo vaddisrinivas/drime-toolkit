@@ -116,6 +116,33 @@ pseudo account. Every recipe is backed by a documented endpoint in
 | `workspace.roles` | read | `GET /workspace_roles` |
 | `workspace.usage` | read | `GET /user/space-usage` |
 
+### Family power recipes (cross-workspace)
+
+A lifetime-deal account gets up to ~100 workspaces, so these treat the whole set as a
+fleet of pseudo accounts — provisioning, reporting, cloning and sharing **across** them:
+
+| Recipe | Effects | Endpoint(s) |
+|--------|---------|-------------|
+| `workspace.provision <name> [--folders a,b,c]` | write | `POST /workspace` then `POST /folders?workspaceId=` per folder |
+| `workspace.report` | read | `GET /me/workspaces`, then `GET /user/space-usage` + `GET /workspace_files` per workspace |
+| `workspace.clone-structure <srcId> <dstId,...>` | write | `GET /drive/file-entries?workspaceId=` (read tree) + `POST /folders?workspaceId=` (recreate) |
+| `workspace.broadcast-share <folder> [--workspace id]` | write | `POST /file-entries/{id}/shareable-link` |
+
+**How cross-workspace works.** The SDK fixes one `workspaceId` at construction, but every
+documented drive endpoint also accepts `?workspaceId=` (see the `WorkspaceId` parameter and
+`/workspace_files` in the spec). `drime.withWorkspace(id)` re-binds a lightweight client to
+a different workspace — same token, base and retry policy — so `list` / `ensureFolder` /
+`space-usage` carry the right context. The `wsstats`, `wsmkdir`, `wstree` and `wsshare` ops
+use it; each has a live and a simulated branch, exercised via the simulated path in
+`src/parity.test.ts`.
+
+**`broadcast-share` scope.** The documented API has **no** endpoint to attach an existing
+entry into another workspace, so "broadcast" does not mean a per-workspace grant. It mints
+one **public shareable link** for the folder (optionally password-protected / expiring),
+which is reachable from every pseudo-account. Use `--workspace <id>` to pick which
+workspace the folder is resolved in (default `0` = personal). Granting named users is the
+separate, documented `POST /file-entries/{id}/share` (email) path — not folded in here.
+
 ### Pending: workspace member management
 
 Inviting members, removing users, assigning per-member roles, and setting per-user

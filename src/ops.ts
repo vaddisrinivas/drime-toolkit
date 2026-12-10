@@ -499,8 +499,100 @@ const wsRolesOp: Op = {
   } }],
 };
 
+// ---- workspace FAMILY power verbs: spec-backed, but CROSS-workspace. The SDK fixes one
+// workspaceId at construction; these retarget per call via drime.withWorkspace(id) so a
+// single lifetime-deal account can provision, report on, clone and broadcast-share across
+// its ~100 workspaces (its pseudo family accounts). Each hits documented endpoints live
+// (/folders, /drive/file-entries, /user/space-usage, /workspace_files, shareable-link),
+// else simulates. No invented endpoints. ----
+const gbOf = (bytes?: number) => (typeof bytes === "number" ? Math.round(bytes / 1e9) : null);
+
+// Per-workspace usage + file-count row (GET /user/space-usage + GET /workspace_files, both
+// keyed by ?workspaceId). Appends to the `report` accumulator so one loop builds a table.
+const wsStatsOp: Op = {
+  id: "wsstats",
+  providers: [{ name: "api", supports: anyHost, async run(ctx, payload, _input, cfg) {
+    const id = cfg?.workspaceId, name = cfg?.name ?? null;
+    if (ctx.drime) {
+      ctx.log(`wsstats[api]: GET /user/space-usage + /workspace_files workspaceId=${id} (live)`);
+      const c = ctx.drime.withWorkspace(Number(id ?? 0));
+      const u: any = await c.request("GET", "/user/space-usage", { query: { workspaceId: id } });
+      const s: any = await c.request("GET", "/workspace_files", { query: { workspaceId: id } });
+      return accum(payload, "report", { id, name, usedGB: gbOf(u?.used), limitGB: gbOf(u?.available), used: u?.used ?? null, available: u?.available ?? null, files: s?.files ?? null, size: s?.size ?? null });
+    }
+    ctx.log(`wsstats[api]: GET /user/space-usage + /workspace_files workspaceId=${id} (simulated)`);
+    return accum(payload, "report", { id, name, usedGB: 120, limitGB: 6597, used: 120042057597, available: 6597069766656, files: 2, size: 4846974 });
+  } }],
+};
+
+// ensureFolder inside a GIVEN workspace (POST /folders?workspaceId=). Appends to `created`.
+const wsMkdirOp: Op = {
+  id: "wsmkdir",
+  providers: [{ name: "api", supports: anyHost, async run(ctx, payload, _input, cfg) {
+    const id = cfg?.workspaceId, path = String(cfg?.path ?? "");
+    if (ctx.drime && path) {
+      ctx.log(`wsmkdir[api]: ensureFolder "${path}" in workspace ${id} (live)`);
+      const c = ctx.drime.withWorkspace(Number(id ?? 0));
+      const fid = await c.ensureFolder(path, { create: true });
+      return accum(payload, "created", { workspaceId: id, path, folderId: fid });
+    }
+    ctx.log(`wsmkdir[api]: POST /folders?workspaceId=${id} "${path}" (simulated)`);
+    return accum(payload, "created", { workspaceId: id, path, folderId: 0 });
+  } }],
+};
+
+// Walk a workspace's folder tree -> flat list of RELATIVE folder paths ("a", "a/b"),
+// which clone-structure re-creates in each destination. Folder-only list per level.
+const wsTreeOp: Op = {
+  id: "wstree",
+  providers: [{ name: "api", supports: anyHost, async run(ctx, _p, _input, cfg) {
+    const id = cfg?.workspaceId;
+    if (ctx.drime) {
+      ctx.log(`wstree[api]: walk folders in workspace ${id} under ${cfg?.folder ?? "/"} (live)`);
+      const c = ctx.drime.withWorkspace(Number(id ?? 0));
+      const folders: string[] = [];
+      const seen = new Set<number>();
+      const visit = async (parentId: number | undefined, prefix: string) => {
+        const kids: FileEntry[] = [];
+        for await (const e of c.list({ parentId, type: "folder" })) kids.push(e);
+        for (const e of kids) {
+          if (e.type !== "folder" || seen.has(e.id)) continue;
+          seen.add(e.id);
+          const rel = prefix ? `${prefix}/${e.name}` : e.name;
+          folders.push(rel);
+          await visit(e.id, rel);
+        }
+      };
+      await visit(await folderId(c, cfg?.folder), "");
+      return { folders };
+    }
+    ctx.log(`wstree[api]: walk folders in workspace ${id} (simulated)`);
+    return { folders: ["Documents", "Documents/2024", "Photos", "Shared"] };
+  } }],
+};
+
+// Mint a PUBLIC shareable link for a folder resolved inside a given workspace. There is no
+// documented endpoint to attach an existing entry into another workspace, so "broadcast"
+// means one public link (reachable from every pseudo-account), not a per-workspace grant.
+const wsShareOp: Op = {
+  id: "wsshare",
+  providers: [{ name: "api", supports: anyHost, async run(ctx, payload, _input, cfg) {
+    const id = cfg?.workspaceId, folder = String(cfg?.folder ?? "");
+    if (ctx.drime && folder) {
+      const c = ctx.drime.withWorkspace(Number(id ?? 0));
+      const fid = await folderId(c, folder);
+      ctx.log(`wsshare[api]: POST /file-entries/${fid}/shareable-link (workspace ${id}) (live)`);
+      const link = await c.shareLink(fid!, { password: cfg?.password || undefined, expiresAt: cfg?.expires || undefined, allowDownload: cfg?.allowDownload });
+      return accum(payload, "shares", { workspaceId: id, folder, folderId: fid, url: link.url, hash: link.hash });
+    }
+    ctx.log(`wsshare[api]: POST /file-entries/<${folder}>/shareable-link (workspace ${id}) (simulated)`);
+    return accum(payload, "shares", { workspaceId: id, folder, folderId: 777, url: "https://app.drime.cloud/drive/s/SIMULATED", hash: "SIMULATED" });
+  } }],
+};
+
 export const ops: Record<string, Op> = Object.fromEntries(
   [fetchOp, ffmpegOp, uploadOp, listOp, meOp, usageOp, walkOp, setOp, notifyOp, trashOp,
    mkdirOp, moveOp, copyOp, starOp, restoreOp, tagOp, searchOp, unshareOp,
-   workspacesOp, wsCreateOp, wsInfoOp, wsRenameOp, wsDeleteOp, wsRolesOp].map((o) => [o.id, o]),
+   workspacesOp, wsCreateOp, wsInfoOp, wsRenameOp, wsDeleteOp, wsRolesOp,
+   wsStatsOp, wsMkdirOp, wsTreeOp, wsShareOp].map((o) => [o.id, o]),
 );
