@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { registry, byId } from "./registry.ts";
 import { buildCli } from "./surfaces/cli.ts";
 import { buildMcp } from "./surfaces/mcp.ts";
@@ -822,6 +822,72 @@ test("notify.inbox: lists recent notifications (simulated GET /notifications)", 
   const entries = r.result.entries as any[];
   assert.equal(entries.length, 1, "limit honored");
   assert.ok("read" in entries[0], "notification shape");
+});
+
+// ---- sync.folder (one-way local -> Drive, over the local index) ----
+test("sync.folder: added -> idempotent skip -> update on change; dry-run persists nothing", async () => {
+  const root = mkdtempSync(join(tmpdir(), "drime-sync-"));
+  mkdirSync(join(root, "sub"));
+  writeFileSync(join(root, "a.txt"), "aaa");
+  writeFileSync(join(root, "sub", "b.txt"), "bbbb");
+  const index = tmpIndex();
+
+  // first run: both files are new -> uploaded (simulated), recorded under the remote folder
+  const r1 = await run(byId("sync.folder")!, { local: root, remote: "Backups/phone", index }, { host: "cli", confirm: () => true });
+  assert.equal(r1.ok, true, r1.error);
+  assert.equal(r1.providersUsed.syncFolder, "native:fs");
+  assert.deepEqual(r1.result.counts, { added: 2, updated: 0, skipped: 0 });
+  const after1 = await loadIndex(index);
+  assert.ok(after1.entries.some((e) => e.path === "Backups/phone/a.txt"), "records a.txt under the remote folder");
+  assert.ok(after1.entries.some((e) => e.path === "Backups/phone/sub/b.txt"), "records nested sub/b.txt");
+
+  // second run: nothing changed -> all skipped
+  const r2 = await run(byId("sync.folder")!, { local: root, remote: "Backups/phone", index }, { host: "cli", confirm: () => true });
+  assert.deepEqual(r2.result.counts, { added: 0, updated: 0, skipped: 2 });
+
+  // change a.txt (size differs) -> exactly one update, the other still skipped
+  writeFileSync(join(root, "a.txt"), "aaaaaaaa");
+  const r3 = await run(byId("sync.folder")!, { local: root, remote: "Backups/phone", index }, { host: "cli", confirm: () => true });
+  assert.deepEqual(r3.result.counts, { added: 0, updated: 1, skipped: 1 });
+
+  // dry-run: a new file is planned as added but the index is left untouched
+  writeFileSync(join(root, "c.txt"), "c");
+  const before = (await loadIndex(index)).entries.length;
+  const dry = await run(byId("sync.folder")!, { local: root, remote: "Backups/phone", index, "dry-run": true }, { host: "cli", confirm: () => true });
+  assert.equal(dry.ok, true, dry.error);
+  assert.equal(dry.result.dryRun, true);
+  assert.deepEqual(dry.result.counts, { added: 1, updated: 0, skipped: 2 });
+  assert.equal((await loadIndex(index)).entries.length, before, "dry-run persists nothing");
+});
+
+test("sync.folder is cli/daemon-only (no provider on the extension host)", () => {
+  const ctx: OpCtx = { host: "extension", log() {}, vars: {}, providersUsed: {} };
+  assert.equal(resolveProvider("syncFolder", "extension", ctx), undefined);
+  assert.equal(resolveProvider("syncFolder", "daemon", { ...ctx, host: "daemon" })?.name, "native:fs");
+});
+
+// ---- media.contact-sheet (thumbnail every image/video, stitch into one sheet) ----
+test("media.contact-sheet: stitches image/video thumbnails into one real PNG (cli + ffmpeg)", async () => {
+  const r = await run(byId("media.contact-sheet")!, { folder: "Photos" }, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.contactSheet, "native:ffmpeg");
+  assert.equal(r.result.count, 4, "4 image/video entries (the pdf is excluded)");
+  assert.equal(r.result.columns, 2); // ceil(sqrt(4))
+  assert.equal(r.result.format, "png");
+  assert.ok((r.result.bytes as Uint8Array).length > 0, "produced a real tiled PNG");
+  assert.ok(r.result.location, "the sheet was uploaded");
+});
+
+test("media.contact-sheet: honours --columns and is a wasm no-op on the extension host", async () => {
+  const wide = await run(byId("media.contact-sheet")!, { folder: "Photos", columns: 4 }, { host: "cli", confirm: () => true });
+  assert.equal(wide.ok, true, wide.error);
+  assert.equal(wide.result.columns, 4);
+  assert.equal(wide.result.rows, 1); // 4 entries, 4 cols
+
+  const ext = await run(byId("media.contact-sheet")!, { folder: "Photos" }, { host: "extension", confirm: () => true });
+  assert.equal(ext.ok, true, ext.error);
+  assert.equal(ext.providersUsed.contactSheet, "wasm:ffmpeg");
+  assert.equal(ext.result.format, "png");
 });
 
 test("effects gate blocks when confirm denies (write only)", async () => {

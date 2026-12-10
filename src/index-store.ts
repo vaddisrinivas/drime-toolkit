@@ -4,7 +4,7 @@
 // compute a client-side delta (there is no server-side changes endpoint), and the
 // JSON can be backed up to / restored from Drime. Node-only (fs); the ops that use
 // it are registered cli/daemon-only, mirroring the native:fs providers in ops.ts.
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import type { Drime, FileEntry } from "./sdk/index.ts";
@@ -166,4 +166,66 @@ export function resetSimulatedEntries(): void {
 /** The crawl the index ops call: live via the API when a client is present, else the sim catalog. */
 export async function crawl(drime?: Drime): Promise<IndexEntry[]> {
   return drime ? crawlDrime(drime) : simEntries.map((e) => ({ ...e }));
+}
+
+// ---- one-way local -> Drive sync (sync.folder) -----------------------------
+// A local file discovered under the sync root. mtimeMs is floored to whole ms so
+// the watermark round-trips exactly (we persist updated_at at ms precision, so a
+// sub-ms mtime would otherwise always read as "newer" and re-upload forever).
+export type LocalFile = { relPath: string; absPath: string; size: number; mtimeMs: number };
+
+/** Recursively list every file under `root` (depth-first), relative paths "/"-joined. */
+export async function walkLocalDir(root: string): Promise<LocalFile[]> {
+  const out: LocalFile[] = [];
+  const visit = async (dir: string, prefix: string) => {
+    let ents: any[];
+    try {
+      ents = await readdir(dir, { withFileTypes: true });
+    } catch {
+      return; // missing/unreadable dir yields nothing (first run is not an error)
+    }
+    ents.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    for (const d of ents) {
+      const abs = join(dir, d.name);
+      const rel = prefix ? `${prefix}/${d.name}` : d.name;
+      if (d.isDirectory()) await visit(abs, rel);
+      else if (d.isFile()) {
+        const s = await stat(abs);
+        out.push({ relPath: rel, absPath: abs, size: s.size, mtimeMs: Math.floor(s.mtimeMs) });
+      }
+    }
+  };
+  await visit(root, "");
+  return out;
+}
+
+/** Join a destination folder and a local relative path into an index-style path (no leading slash). */
+export function joinRemotePath(remoteFolder: string, relPath: string): string {
+  const base = (remoteFolder ?? "").replace(/^\/+|\/+$/g, "");
+  return base ? `${base}/${relPath}` : relPath;
+}
+
+export type SyncAction = "added" | "updated" | "skipped";
+export type SyncPlanItem = LocalFile & { remotePath: string; action: SyncAction; entry?: IndexEntry };
+
+/**
+ * Decide, per local file, whether it must be uploaded. PURE: compares each local
+ * file against the matching index entry (the mirror of what is already on Drive):
+ * no entry -> added; size differs or local mtime is past the entry's updated_at ->
+ * updated; otherwise skipped. The index is keyed by the index-style path.
+ */
+export function planFolderSync(local: LocalFile[], idx: IndexFile, remoteFolder: string): SyncPlanItem[] {
+  const byPath = new Map(idx.entries.map((e) => [e.path, e]));
+  return local.map((lf) => {
+    const remotePath = joinRemotePath(remoteFolder, lf.relPath);
+    const entry = byPath.get(remotePath);
+    let action: SyncAction;
+    if (!entry) action = "added";
+    else {
+      const entT = entry.updated_at ? Date.parse(entry.updated_at) : NaN;
+      const changed = (entry.size ?? 0) !== lf.size || (!Number.isNaN(entT) && lf.mtimeMs > entT);
+      action = changed ? "updated" : "skipped";
+    }
+    return { ...lf, remotePath, action, entry };
+  });
 }

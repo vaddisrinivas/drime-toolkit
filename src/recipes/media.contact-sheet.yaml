@@ -1,0 +1,25 @@
+# maturity: live — net-new media workflow over a Drive folder. Thumbnails every
+# image/video (local ffmpeg, the same first-frame extraction the `thumbnail` op uses)
+# and stitches them into ONE contact-sheet PNG via ffmpeg `tile`, then uploads it.
+# native:ffmpeg (cli/daemon) does the real work; wasm/bridge are no-ops like the
+# other media ops, so the recipe still resolves on every host.
+id: media.contact-sheet
+summary: Build one contact-sheet image from every image/video in a Drive folder
+examples:
+  - drime media contact-sheet Photos/2026
+  - drime media contact-sheet Photos/2026 --columns 4
+effects: write
+needs: [api, media]
+providers: [native:ffmpeg, wasm:ffmpeg, bridge]
+args:
+  folder:
+    type: string
+    desc: Drive folder whose images/videos get stitched into one sheet
+options:
+  columns:
+    type: number
+    optional: true
+    desc: Grid columns (default ceil(sqrt(N)))
+steps:
+  - { custom: contactSheet, with: { folder: "{{input.folder}}", columns: "{{input.columns}}" } }
+  - upload
