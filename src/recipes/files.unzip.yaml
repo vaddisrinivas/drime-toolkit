@@ -1,0 +1,15 @@
+# maturity: live — server-side archive extraction (POST /file-entries/{id}/extract)
+id: files.unzip
+summary: Extract a ZIP archive server-side into a folder
+examples:
+  - drime files unzip 486487814
+  - drime files unzip 486487814 --to Projects/Unpacked
+effects: write
+needs: [api]
+args:
+  id: { type: number, desc: Entry id of the ZIP archive }
+options:
+  to: { type: string, optional: true, desc: Destination folder path or id (root if omitted) }
+  password: { type: string, optional: true, desc: Password for an encrypted archive }
+steps:
+  - { op: extract, with: { id: "{{input.id}}", to: "{{input.to}}", password: "{{input.password}}" } }

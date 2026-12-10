@@ -1,0 +1,13 @@
+# maturity: live — integrity check (POST /file-entries/{id}/verify-integrity).
+# Server recomputes the stored content's SHA-256 and compares it to the one you give.
+id: files.verify
+summary: Verify stored file content against an expected SHA-256
+examples:
+  - drime files verify 488163222 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+effects: read
+needs: [api]
+args:
+  id: { type: number, desc: Entry id of the file }
+  sha256: { type: string, desc: Expected SHA-256 hex digest (64 chars) }
+steps:
+  - { op: verify, with: { id: "{{input.id}}", sha256: "{{input.sha256}}" } }

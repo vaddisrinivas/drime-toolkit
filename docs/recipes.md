@@ -141,3 +141,46 @@ op code — one pipeline each, folder-based (the official API has no mail tags):
   subject/from/date/attachments card.
 - **`mail.export`** (`fetch` → `set`) pulls a stored `.eml` back out by id — the raw bytes,
   no parsing. The round-trip counterpart to `mail.archive`.
+
+## File operations
+
+The `files.*` / `storage.dedupe-sweep` / `backup.3-2-1` recipes exploit documented
+Drime endpoints the toolkit didn't use before. Each op has a live (`ctx.drime`) branch
+and a simulated branch, so the parity tests run offline. Every shape is confirmed against
+`spec/drime.openapi.yaml`:
+
+| Recipe | Effects | Endpoint |
+|--------|---------|----------|
+| `files.unzip <id> [--to <folder>] [--password <p>]` | write | `POST /file-entries/{id}/extract` |
+| `files.convert <id> --to <fmt>` | write | `POST /entry/convert` (source = the entry's download URL) |
+| `files.verify <id> <sha256>` | read | `POST /file-entries/{id}/verify-integrity` |
+| `files.metadata <id> [--last-modified <ms>] [--exif <json>] [--live-photo-cid <id>]` | write | `POST /file-entries/{id}/metadata` |
+| `files.dedupe-check <path>` | read | local SHA-256 (node `crypto`) + `POST /file-entries/hash/check` |
+| `files.path <hash>` | read | `GET /folders/{folderHash}/path` |
+| `files.count <folder>` | read | `GET /folders/{folderId}/count` |
+| `files.rename-safe <folder> <name>` | read | `POST /entry/getAvailableName` |
+| `storage.dedupe-sweep [--folder <p>] [--notify <t>]` | destructive | `walk` + client-side hash grouping + `trash` |
+| `backup.3-2-1 <path> [--second <folder>]` | write | `fetch` → `upload` → `verify-integrity` → `duplicate` |
+
+Notes:
+
+- **`files.convert`** complements the local-ffmpeg `media.*` recipes: the cloud does the
+  conversion, no local tooling. `/entry/convert` takes a source *URL*, so for an entry id
+  the op uses that entry's authenticated download URL as the source and sends
+  `{url, filename, outputformat}`.
+- **`files.verify`** takes the expected hash you already hold (e.g. the digest
+  `files.dedupe-check` printed, or your local copy's). The server recomputes the stored
+  content's SHA-256 and compares; on the first call it also persists the computed hash.
+- **`files.metadata`** only *sets* metadata — the official API exposes no GET for it — so
+  it is a `write`. At least one of `--last-modified` / `--exif` / `--live-photo-cid` must
+  be given (the server 422s on an empty body).
+- **`files.dedupe-check`** hashes the file **locally** with node `crypto` in a
+  `native:fs` provider (cli/daemon only, like the index ops), then asks the server whether
+  that content hash already exists.
+- **`storage.dedupe-sweep`** groups by content hash **client-side**: `/file-entries/hash/check`
+  probes one hash at a time, so the sweep walks the drive (the existing `walk` op, which now
+  also surfaces each entry's `hash`), keeps the first copy of each duplicate group, and
+  trashes the rest via the existing `trash` op (never deletes forever).
+- **`backup.3-2-1`** threads the uploaded entry's id + hash forward: it uploads a first
+  copy, verifies its integrity against the returned hash, then duplicates the entry into a
+  second folder — the two copies plus the integrity result are the "3-2-1" payoff.

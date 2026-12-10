@@ -4,6 +4,7 @@
 // the recipe level while their irreducible logic stays as code — without growing
 // the YAML grammar into a programming language.
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { exec, type Op } from "./ops.ts";
@@ -271,6 +272,60 @@ const indexRestore: Op = {
   ],
 };
 
+// ---- file dedupe ----------------------------------------------------------
+// dedupeCheck: hash a LOCAL file with node crypto (cli/daemon only, like native:fs
+// above) and ask the server whether that content hash already exists. Read-only.
+const dedupeCheck: Op = {
+  id: "dedupeCheck",
+  providers: [
+    {
+      name: "native:fs",
+      supports: onHosts("cli", "daemon"),
+      async run(ctx, payload, input, cfg) {
+        const path = String(cfg?.path ?? input?.path ?? input?.input ?? "");
+        const bytes = await readFile(path);
+        const fileHash = createHash("sha256").update(bytes).digest("hex");
+        if (ctx.drime) {
+          ctx.log(`dedupe-check[native:fs]: sha256(${path})=${fileHash.slice(0, 12)}… POST /file-entries/hash/check (live)`);
+          const j: any = await ctx.drime.request("POST", "/file-entries/hash/check", { body: { fileHash, workspaceId: 0 } });
+          return { ...payload, path, fileHash, exists: !!j?.exists, entry: j?.entry ?? null };
+        }
+        ctx.log(`dedupe-check[native:fs]: sha256(${path})=${fileHash.slice(0, 12)}… (simulated, no API)`);
+        return { ...payload, path, fileHash, exists: false, simulated: true };
+      },
+    },
+  ],
+};
+
+// dedupeScan: pure grouping of already-walked entries by content hash. The
+// hash/check endpoint only probes ONE hash, so grouping is done client-side over
+// the listing's hashes. Emits duplicate groups and the `extras` (all but the first
+// of each group) for a caller to trash. Pure -> resolves on every host.
+const dedupeScan: Op = {
+  id: "dedupeScan",
+  providers: [
+    {
+      name: "pure",
+      supports: () => true,
+      async run(ctx, payload) {
+        const entries = (payload.entries as any[]) ?? [];
+        const byHash = new Map<string, any[]>();
+        for (const e of entries) {
+          if (!e || !e.hash || e.type === "folder" || e.isEmpty) continue;
+          const g = byHash.get(e.hash) ?? [];
+          g.push(e);
+          byHash.set(e.hash, g);
+        }
+        const duplicateGroups = [...byHash.values()].filter((g) => g.length > 1);
+        const extras = duplicateGroups.flatMap((g) => g.slice(1));
+        ctx.log(`dedupe-scan[pure]: ${duplicateGroups.length} duplicate group(s), ${extras.length} extra copy(ies) from ${entries.length} entries`);
+        return { ...payload, duplicateGroups, extras };
+      },
+    },
+  ],
+};
+
 export const customOps: Record<string, Op> = Object.fromEntries(
-  [thumbnail, sharelink, render, indexBuild, indexFind, indexSync, indexStatus, indexBackup, indexRestore].map((o) => [o.id, o]),
+  [thumbnail, sharelink, render, indexBuild, indexFind, indexSync, indexStatus, indexBackup, indexRestore,
+   dedupeCheck, dedupeScan].map((o) => [o.id, o]),
 );

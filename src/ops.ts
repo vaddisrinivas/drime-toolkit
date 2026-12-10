@@ -243,10 +243,10 @@ const walkOp: Op = {
             const sub: FileEntry[] = [];
             for await (const c of drime.list({ parentId: e.id })) sub.push(c);
             isEmpty = sub.length === 0;
-            out.push({ id: e.id, name: e.name, size: e.file_size ?? 0, isEmpty, ageDays: ageDays(e.updated_at), type: e.type });
+            out.push({ id: e.id, name: e.name, size: e.file_size ?? 0, isEmpty, ageDays: ageDays(e.updated_at), type: e.type, hash: e.hash });
             if (!isEmpty) await visit(e.id);
           } else if (!isFolder) {
-            out.push({ id: e.id, name: e.name, size: e.file_size ?? 0, isEmpty: false, ageDays: ageDays(e.updated_at), type: e.type });
+            out.push({ id: e.id, name: e.name, size: e.file_size ?? 0, isEmpty: false, ageDays: ageDays(e.updated_at), type: e.type, hash: e.hash });
           }
         }
       };
@@ -255,10 +255,10 @@ const walkOp: Op = {
     }
     ctx.log(`walk[api]: list ${cfg?.folder ?? "/"} recursively (simulated)`);
     const entries = [
-      { id: 11, name: "old-receipt.pdf", size: 20000, isEmpty: false, ageDays: 400 },
-      { id: 12, name: "Empty Folder", size: 0, isEmpty: true, ageDays: 5 },
-      { id: 13, name: "draft.tmp", size: 10, isEmpty: false, ageDays: 2 },
-      { id: 14, name: "Old Stuff", size: 0, isEmpty: true, ageDays: 900 },
+      { id: 11, name: "old-receipt.pdf", size: 20000, isEmpty: false, ageDays: 400, type: "pdf", hash: "sha-dup-a" },
+      { id: 12, name: "Empty Folder", size: 0, isEmpty: true, ageDays: 5, type: "folder" },
+      { id: 13, name: "receipt-copy.pdf", size: 20000, isEmpty: false, ageDays: 2, type: "pdf", hash: "sha-dup-a" },
+      { id: 14, name: "Old Stuff", size: 0, isEmpty: true, ageDays: 900, type: "folder" },
     ];
     return { entries };
   } }],
@@ -499,8 +499,139 @@ const wsRolesOp: Op = {
   } }],
 };
 
+// ---- file-operation verbs over documented endpoints the toolkit didn't exploit yet.
+// Each hits a published /file-entries|/folders|/entry endpoint live, else simulates.
+// A folder arg may be a path ("a/b") or a numeric id; resolveFolder turns it into an id
+// (root -> undefined, so callers substitute 0 where the API wants root as 0). ----
+async function resolveFolder(drime: Drime, v: unknown): Promise<number | undefined> {
+  if (v == null || v === "" || v === "/") return undefined;
+  if (typeof v === "number") return v;
+  const s = String(v);
+  if (/^\d+$/.test(s)) return Number(s);
+  return drime.ensureFolder(s.replace(/^\/+|\/+$/g, ""), { create: false });
+}
+
+// extract — unzip a ZIP archive entry into a folder (web client uses 0 for root).
+const extractOp: Op = {
+  id: "extract",
+  providers: [{ name: "api", supports: anyHost, async run(ctx, payload, _input, cfg) {
+    const id = cfg?.id;
+    if (ctx.drime && id != null) {
+      const parentId = (await resolveFolder(ctx.drime, cfg?.to)) ?? 0;
+      ctx.log(`extract[api]: POST /file-entries/${id}/extract parentId=${parentId} (live)`);
+      const j: any = await ctx.drime.request("POST", `/file-entries/${id}/extract`, { body: { parentId, password: cfg?.password ?? null } });
+      return { ...payload, extracted: { id, parentId, status: j?.status ?? "success", message: j?.message } };
+    }
+    ctx.log(`extract[api]: POST /file-entries/${id}/extract (simulated)`);
+    return { ...payload, extracted: { id, parentId: cfg?.to ?? 0, status: "success", simulated: true } };
+  } }],
+};
+
+// convert — server-side format conversion (POST /entry/convert). The endpoint takes a
+// source URL; for an entry id we use its authenticated download URL as the source.
+const convertOp: Op = {
+  id: "convert",
+  providers: [{ name: "api", supports: anyHost, async run(ctx, payload, _input, cfg) {
+    const id = cfg?.id;
+    const to = String(cfg?.to ?? cfg?.outputformat ?? "");
+    if (ctx.drime) {
+      const url = cfg?.url ?? `${ctx.drime.base}/file-entries/${id}/download`;
+      const filename = cfg?.name ?? `file-${id}`;
+      ctx.log(`convert[api]: POST /entry/convert ${filename} -> ${to} (live)`);
+      const j: any = await ctx.drime.request("POST", "/entry/convert", { body: { url, filename, outputformat: to } });
+      return { ...payload, converted: { id, to, result: j } };
+    }
+    ctx.log(`convert[api]: POST /entry/convert id=${id} -> ${to} (simulated)`);
+    return { ...payload, converted: { id, to, simulated: true } };
+  } }],
+};
+
+// verify — recompute the stored file's SHA-256 server-side and compare to an expected hash.
+const verifyOp: Op = {
+  id: "verify",
+  providers: [{ name: "api", supports: anyHost, async run(ctx, payload, _input, cfg) {
+    const id = cfg?.id;
+    const sha256 = cfg?.sha256 ?? cfg?.hash;
+    if (ctx.drime && id != null && sha256) {
+      ctx.log(`verify[api]: POST /file-entries/${id}/verify-integrity (live)`);
+      const j: any = await ctx.drime.request("POST", `/file-entries/${id}/verify-integrity`, { body: { sha256 } });
+      return { ...payload, integrity: { id, verified: !!j?.verified, serverHash: j?.serverHash ?? null, reason: j?.reason ?? null } };
+    }
+    ctx.log(`verify[api]: POST /file-entries/${id}/verify-integrity (simulated)`);
+    return { ...payload, integrity: { id, verified: true, serverHash: sha256 ?? null, simulated: true } };
+  } }],
+};
+
+// metadata — set modification time / EXIF / Live Photo id without re-uploading content.
+const metadataOp: Op = {
+  id: "metadata",
+  providers: [{ name: "api", supports: anyHost, async run(ctx, payload, _input, cfg) {
+    const id = cfg?.id;
+    const body: Record<string, unknown> = {};
+    if (cfg?.lastModified != null) body.lastModified = Number(cfg.lastModified);
+    if (cfg?.exifData != null) body.exifData = cfg.exifData;
+    if (cfg?.livePhotoCID != null) body.livePhotoCID = cfg.livePhotoCID;
+    if (ctx.drime && id != null) {
+      ctx.log(`metadata[api]: POST /file-entries/${id}/metadata keys=${Object.keys(body).join(",") || "none"} (live)`);
+      const j: any = await ctx.drime.request("POST", `/file-entries/${id}/metadata`, { body });
+      return { ...payload, metadata: { id, updated: !!j?.updated, status: j?.status ?? null, keys: Object.keys(body) } };
+    }
+    ctx.log(`metadata[api]: POST /file-entries/${id}/metadata keys=${Object.keys(body).join(",") || "none"} (simulated)`);
+    return { ...payload, metadata: { id, updated: true, keys: Object.keys(body), simulated: true } };
+  } }],
+};
+
+// folderpath — resolve a folder hash to its breadcrumb (array of ancestor entries).
+const folderPathOp: Op = {
+  id: "folderpath",
+  providers: [{ name: "api", supports: anyHost, async run(ctx, payload, _input, cfg) {
+    const hash = String(cfg?.hash ?? "");
+    if (ctx.drime) {
+      ctx.log(`folderpath[api]: GET /folders/${hash}/path (live)`);
+      const j: any = await ctx.drime.request("GET", `/folders/${hash}/path`);
+      const path = (j?.path ?? []).map((e: any) => ({ id: e.id, name: e.name, type: e.type, path: e.path }));
+      return { ...payload, breadcrumb: path, pathString: path.map((e: any) => e.name).join("/") };
+    }
+    ctx.log(`folderpath[api]: GET /folders/${hash}/path (simulated)`);
+    const path = [{ id: 111344, name: "folder", type: "folder", path: "111344" }];
+    return { ...payload, breadcrumb: path, pathString: "folder" };
+  } }],
+};
+
+// foldercount — item count for a folder (path or id).
+const folderCountOp: Op = {
+  id: "foldercount",
+  providers: [{ name: "api", supports: anyHost, async run(ctx, payload, _input, cfg) {
+    if (ctx.drime) {
+      const fid = (await resolveFolder(ctx.drime, cfg?.folder)) ?? 0;
+      ctx.log(`foldercount[api]: GET /folders/${fid}/count (live)`);
+      const j: any = await ctx.drime.request("GET", `/folders/${fid}/count`);
+      return { ...payload, folder: cfg?.folder, count: j?.count ?? null };
+    }
+    ctx.log(`foldercount[api]: GET /folders/${cfg?.folder}/count (simulated)`);
+    return { ...payload, folder: cfg?.folder, count: 16 };
+  } }],
+};
+
+// availname — collision-free filename for a folder ("file.txt" -> "file (1).txt").
+const availNameOp: Op = {
+  id: "availname",
+  providers: [{ name: "api", supports: anyHost, async run(ctx, payload, _input, cfg) {
+    const name = String(cfg?.name ?? "");
+    if (ctx.drime) {
+      const parentId = (await resolveFolder(ctx.drime, cfg?.folder)) ?? null;
+      ctx.log(`availname[api]: POST /entry/getAvailableName "${name}" parentId=${parentId} (live)`);
+      const j: any = await ctx.drime.request("POST", "/entry/getAvailableName", { body: { name, parentId } });
+      return { ...payload, requested: name, available: j?.name ?? name };
+    }
+    ctx.log(`availname[api]: POST /entry/getAvailableName "${name}" (simulated)`);
+    return { ...payload, requested: name, available: name.replace(/(\.[^.]+)?$/, " (1)$1") };
+  } }],
+};
+
 export const ops: Record<string, Op> = Object.fromEntries(
   [fetchOp, ffmpegOp, uploadOp, listOp, meOp, usageOp, walkOp, setOp, notifyOp, trashOp,
    mkdirOp, moveOp, copyOp, starOp, restoreOp, tagOp, searchOp, unshareOp,
-   workspacesOp, wsCreateOp, wsInfoOp, wsRenameOp, wsDeleteOp, wsRolesOp].map((o) => [o.id, o]),
+   workspacesOp, wsCreateOp, wsInfoOp, wsRenameOp, wsDeleteOp, wsRolesOp,
+   extractOp, convertOp, verifyOp, metadataOp, folderPathOp, folderCountOp, availNameOp].map((o) => [o.id, o]),
 );
