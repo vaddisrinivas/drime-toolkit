@@ -1,5 +1,5 @@
 # The branching 14% case, part 3: a NUMERIC THRESHOLD.
-# Proves `when` handles number comparisons (> and <=), not just truthy/equality.
+# Proves `when` handles number comparisons (>), not just truthy/equality.
 # run() did: read usage; if (used > max) alert; else ok.
 id: storage.quota-guard
 summary: Alert when storage used exceeds a threshold

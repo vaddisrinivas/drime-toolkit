@@ -4,9 +4,10 @@
 // compute a client-side delta (there is no server-side changes endpoint), and the
 // JSON can be backed up to / restored from Drime. Node-only (fs); the ops that use
 // it are registered cli/daemon-only, mirroring the native:fs providers in ops.ts.
-import { mkdir, readFile, readdir, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
+import { glob } from "tinyglobby";
 import type { Drime, FileEntry } from "./sdk/index.ts";
 
 /** One mirrored drive entry. Shape is deliberately small and stable (it is persisted). */
@@ -174,28 +175,28 @@ export async function crawl(drime?: Drime): Promise<IndexEntry[]> {
 // sub-ms mtime would otherwise always read as "newer" and re-upload forever).
 export type LocalFile = { relPath: string; absPath: string; size: number; mtimeMs: number };
 
-/** Recursively list every file under `root` (depth-first), relative paths "/"-joined. */
+/** List every file under `root`, relative paths "/"-joined. The recursive crawl and
+ *  glob matching are delegated to tinyglobby; we only stat for size + mtime. mtimeMs is
+ *  floored to whole ms so the watermark round-trips exactly (we persist updated_at at ms
+ *  precision, so a sub-ms mtime would otherwise always read as "newer" and re-upload). A
+ *  missing/unreadable root yields nothing (first run is not an error). */
 export async function walkLocalDir(root: string): Promise<LocalFile[]> {
+  let rels: string[];
+  try {
+    rels = (await glob("**/*", { cwd: root, onlyFiles: true, dot: true })).sort();
+  } catch {
+    return [];
+  }
   const out: LocalFile[] = [];
-  const visit = async (dir: string, prefix: string) => {
-    let ents: any[];
+  for (const rel of rels) {
+    const abs = join(root, rel);
     try {
-      ents = await readdir(dir, { withFileTypes: true });
+      const s = await stat(abs);
+      out.push({ relPath: rel, absPath: abs, size: s.size, mtimeMs: Math.floor(s.mtimeMs) });
     } catch {
-      return; // missing/unreadable dir yields nothing (first run is not an error)
+      // a file that vanished between listing and stat is simply skipped
     }
-    ents.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
-    for (const d of ents) {
-      const abs = join(dir, d.name);
-      const rel = prefix ? `${prefix}/${d.name}` : d.name;
-      if (d.isDirectory()) await visit(abs, rel);
-      else if (d.isFile()) {
-        const s = await stat(abs);
-        out.push({ relPath: rel, absPath: abs, size: s.size, mtimeMs: Math.floor(s.mtimeMs) });
-      }
-    }
-  };
-  await visit(root, "");
+  }
   return out;
 }
 

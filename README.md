@@ -96,7 +96,7 @@ steps:
 ```
 
 The step grammar covers the control flow real workflows need — parameterized ops,
-`foreach` loops, `when` branches (`== != > < >= <=`), `{{template}}` resolution, and an
+`foreach` loops, `when` branches (`==` `>` `<` + truthiness), `{{template}}` resolution, and an
 early-return `stop` — without becoming a programming language. Anything genuinely novel
 drops to a named **custom op** (`- custom: <name>`). Full grammar: [docs/recipes.md](docs/recipes.md).
 

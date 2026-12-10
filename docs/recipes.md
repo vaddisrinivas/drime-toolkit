@@ -44,8 +44,10 @@ steps:
 and (in a loop) `item` — e.g. `{{input.folder}}`, `{{item.id}}`, `{{vars.listing.entries}}`.
 A lone `{{path}}` keeps the value's type; inline `{{a}}/{{b}}` interpolates to a string.
 
-**`when` comparisons.** `== != > < >= <=` over literals and dot-paths, plus bare
-truthiness and `!path`. That is the whole branching grammar — no arbitrary code runs.
+**`when` comparisons.** Three operators — `==` `>` `<` — over literals and dot-paths,
+plus bare truthiness (`when: input.notify`). That is the whole branching grammar: no
+arbitrary code runs, and any other operator (`!=`, `>=`, `&&`, …) is rejected on purpose.
+Need richer logic? Put it in an op, not the recipe.
 
 ## Ops
 
