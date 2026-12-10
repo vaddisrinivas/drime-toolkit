@@ -1,0 +1,18 @@
+# maturity: live — download a stored .eml by id (raw bytes out, no parsing).
+# The counterpart to mail.archive: pull a message back out of the archive.
+id: mail.export
+summary: Download a stored .eml by its Drive id (raw bytes)
+examples:
+  - drime mail export 488163222
+effects: read
+needs:
+  - api
+args:
+  input:
+    type: string
+    desc: Drive id of the stored .eml to download
+steps:
+  - fetch
+  - op: set
+    with:
+      exported: "{{payload.name}}"

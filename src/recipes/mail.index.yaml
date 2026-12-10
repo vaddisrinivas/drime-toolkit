@@ -1,0 +1,18 @@
+# maturity: live — fetch a stored .eml and render its key headers for quick scanning.
+# Reuses the email viewer (render custom op, same as view.email) but forces kind=email
+# so the result is always the parsed subject/from/date/attachments index card.
+id: mail.index
+summary: Show a stored .eml's subject/from/date/attachments (parsed, no download)
+examples:
+  - drime mail index 488163222
+  - drime mail index ./saved/offer.eml
+effects: read
+needs:
+  - api
+args:
+  input:
+    type: string
+    desc: Drive id (or local path on the CLI) of the .eml to scan
+steps:
+  - fetch
+  - { custom: render, with: { kind: email } }

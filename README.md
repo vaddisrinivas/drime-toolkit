@@ -180,9 +180,24 @@ Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**,
 select `generated/extension`. (The Chrome Web Store is optional — only for one-click
 install + auto-update for non-technical users. Firefox accepts signed self-hosted XPIs.)
 
+### Mail archive (folder-based, no tags)
+
+Keep `.eml` files on Drime, organized into folders — the official API has no mail tags, so
+everything is plain folders you can browse anywhere:
+
+```bash
+drime mail archive ./inbox/invoice.eml --folder Finance/2026-12   # upload + file into Email-Archive/Finance/2026-12
+drime mail file-by-category --category Finance --query "invoice OR receipt"  # sort already-uploaded mail by search
+drime mail index 488163222                                         # parsed subject/from/date/attachments (reuses view.email)
+drime mail export 488163222                                        # download the raw .eml back out
+```
+
+`mail.archive` (fetch → upload → mkdir → move) and `mail.file-by-category` share the same
+folder layout; `mail.index` reuses the `.eml` viewer; `mail.export` is the round-trip out.
+
 ## Features
 
-**57 features, every one implemented** and exposed on all four surfaces — accounts,
+**61 features, every one implemented** and exposed on all four surfaces — accounts,
 files, storage cleanup, media conversion, backup, sharing, and viewers. No stubs: a test
 (`catalog: public ships NO stubs`) fails the build if a recipe isn't actually implemented,
 and a runtime-parity test fails if any op can't resolve on `cli`, `daemon`, `browser` or

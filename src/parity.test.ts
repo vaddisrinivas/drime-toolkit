@@ -4,6 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { writeFileSync } from "node:fs";
 import { registry, byId } from "./registry.ts";
 import { buildCli } from "./surfaces/cli.ts";
 import { buildMcp } from "./surfaces/mcp.ts";
@@ -206,6 +207,39 @@ test("viewer: a csv auto-detects into a table model", () => {
   assert.equal(v.kind, "table");
   assert.deepEqual(v.columns, ["a", "b"]);
   assert.equal(v.rows.length, 2);
+});
+
+test("mail.archive: fetch -> upload -> move files a local .eml into a category folder", async () => {
+  const f = byId("mail.archive")!;
+  const r = await run(f, { input: "x", folder: "Finance/2026-12" }, { host: "browser", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.upload, "api");
+  assert.equal(r.providersUsed.move, "api");
+  const moved = r.result.moved as any[];
+  assert.equal(moved.length, 1, "exactly one entry filed");
+  assert.equal(moved[0].to, "Email-Archive/Finance/2026-12");
+});
+
+test("mail.index: fetch -> render reuses the email viewer (parsed headers)", async () => {
+  const emlPath = join(tmpdir(), "mail-index-" + Date.now() + ".eml");
+  writeFileSync(emlPath, EML);
+  const r = await run(byId("mail.index")!, { input: emlPath }, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.render, "pure");
+  const view = r.result.view as any;
+  assert.equal(view.kind, "email");
+  assert.equal(view.from, "Alice <alice@example.com>");
+  assert.match(view.subject, /Hello/);
+  assert.equal(view.attachments.length, 1);
+});
+
+test("mail.export: fetch downloads raw .eml bytes by id", async () => {
+  const f = byId("mail.export")!;
+  const r = await run(f, { input: "488163222" }, { host: "browser", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.fetch, "api");
+  assert.ok((r.result.bytes as Uint8Array).length > 0, "produced downloadable bytes");
+  assert.equal(r.result.exported, "488163222");
 });
 
 test("viewer: view.file wires fetch -> render on the extension host", async () => {
