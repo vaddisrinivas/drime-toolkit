@@ -42,15 +42,12 @@ export function resolveProvider(opId: string, host: Host, ctx: OpCtx, opsMap: Re
 type Scope = { input: any; payload: Payload; vars: Record<string, any>; item?: any };
 
 function lookup(path: string, scope: Scope): any {
-  const neg = path.startsWith("!");
-  const p = (neg ? path.slice(1) : path).trim();
-  const parts = p.split(".");
   let cur: any = { input: scope.input, payload: scope.payload, vars: scope.vars, item: scope.item };
-  for (const k of parts) {
+  for (const k of path.trim().split(".")) {
     if (cur == null) break;
     cur = cur[k];
   }
-  return neg ? !cur : cur;
+  return cur;
 }
 
 /** Resolve one operand of a `when` comparison: literal or dot-path. */
@@ -65,24 +62,22 @@ function operand(tok: string, scope: Scope): any {
 }
 
 /**
- * Evaluate a `when:` expression. Supports `lhs OP rhs` comparisons
- * (== != > < >= <=) over literals and dot-paths, and bare truthy / `!path`.
- * This is the whole branching grammar — no arbitrary code runs.
+ * Evaluate a `when:` expression. The whole branching grammar is three comparisons
+ * (`==`, `>`, `<`) over literals and dot-paths, plus bare truthiness (`input.notify`).
+ * No arbitrary code runs. Any other operator (`!=`, `>=`, `<=`, `&&`, …) is rejected
+ * on purpose: keep recipe conditions trivial, and push real logic into an op.
  */
 function evalExpr(expr: string, scope: Scope): boolean {
-  const m = expr.match(/^(.+?)\s*(==|!=|>=|<=|>|<)\s*(.+)$/);
+  const m = expr.match(/^(.+?)\s*([=!<>]=?)\s*(.+)$/);
   if (!m) return !!lookup(expr, scope);
   const a = operand(m[1].trim(), scope);
   const b = operand(m[3].trim(), scope);
   switch (m[2]) {
     case "==": return a === b;
-    case "!=": return a !== b;
     case ">": return a > b;
     case "<": return a < b;
-    case ">=": return a >= b;
-    case "<=": return a <= b;
+    default: throw new Error(`when: unsupported operator "${m[2]}" in "${expr}" — use ==, > or <`);
   }
-  return false;
 }
 
 /** Resolve {{path}} templates in a step's `with`. A lone {{path}} keeps its raw type. */
