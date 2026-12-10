@@ -401,7 +401,106 @@ const unshareOp: Op = {
   } }],
 };
 
+// ---- workspace admin: SPEC-BACKED verbs over the documented /workspace* endpoints.
+// Lifetime-deal accounts get no family sharing but up to 100 workspaces, so these let a
+// user run those workspaces as pseudo accounts. Each hits a published endpoint live, else
+// simulates. Member invite / per-user limits are intentionally absent: not in the spec. ----
+const workspacesOp: Op = {
+  id: "workspaces",
+  providers: [{ name: "api", supports: anyHost, async run(ctx) {
+    if (ctx.drime) {
+      ctx.log("workspaces[api]: GET /me/workspaces (live)");
+      const j: any = await ctx.drime.request("GET", "/me/workspaces");
+      const entries = (j?.workspaces ?? []).map((w: any) => ({
+        id: w.id, name: w.name, members: w.members_count ?? null, role: w.currentUser?.role_name ?? null,
+      }));
+      return { entries };
+    }
+    ctx.log("workspaces[api]: GET /me/workspaces (simulated)");
+    const entries = [
+      { id: 1873, name: "Family", members: 3, role: "Workspace Owner" },
+      { id: 1874, name: "Kids", members: 1, role: "Workspace Owner" },
+    ];
+    return { entries };
+  } }],
+};
+
+const wsCreateOp: Op = {
+  id: "wscreate",
+  providers: [{ name: "api", supports: anyHost, async run(ctx, payload, _input, cfg) {
+    const name = String(cfg?.name ?? "");
+    if (ctx.drime) {
+      ctx.log(`wscreate[api]: POST /workspace {name:"${name}"} (live)`);
+      const j: any = await ctx.drime.request("POST", "/workspace", { body: { name } });
+      return { ...payload, entry: j?.workspace ?? j };
+    }
+    ctx.log(`wscreate[api]: POST /workspace {name:"${name}"} (simulated)`);
+    return { ...payload, entry: { id: 9001, name, members_count: 1 } };
+  } }],
+};
+
+const wsInfoOp: Op = {
+  id: "wsinfo",
+  providers: [{ name: "api", supports: anyHost, async run(ctx, payload, _input, cfg) {
+    const id = cfg?.id;
+    if (ctx.drime) {
+      ctx.log(`wsinfo[api]: GET /workspace/${id} (live)`);
+      const j: any = await ctx.drime.request("GET", `/workspace/${id}`);
+      return { ...payload, entry: j?.workspace ?? j };
+    }
+    ctx.log(`wsinfo[api]: GET /workspace/${id} (simulated)`);
+    return { ...payload, entry: { id, name: "Family", members_count: 3, role: "Workspace Owner" } };
+  } }],
+};
+
+const wsRenameOp: Op = {
+  id: "wsrename",
+  providers: [{ name: "api", supports: anyHost, async run(ctx, payload, _input, cfg) {
+    const id = cfg?.id, name = String(cfg?.name ?? "");
+    if (ctx.drime) {
+      ctx.log(`wsrename[api]: PUT /workspace/${id} {name:"${name}"} (live)`);
+      const j: any = await ctx.drime.request("PUT", `/workspace/${id}`, { body: { name } });
+      return { ...payload, entry: j?.workspace ?? j };
+    }
+    ctx.log(`wsrename[api]: PUT /workspace/${id} {name:"${name}"} (simulated)`);
+    return { ...payload, entry: { id, name } };
+  } }],
+};
+
+const wsDeleteOp: Op = {
+  id: "wsdelete",
+  providers: [{ name: "api", supports: anyHost, async run(ctx, payload, _input, cfg) {
+    const id = cfg?.id;
+    if (ctx.drime && id != null) {
+      // Laravel method spoofing: send as POST with _method=DELETE (per spec).
+      ctx.log(`wsdelete[api]: POST /workspace/${id}?_method=DELETE (live)`);
+      await ctx.drime.request("POST", `/workspace/${id}`, { query: { _method: "DELETE" } });
+    } else ctx.log(`wsdelete[api]: POST /workspace/${id}?_method=DELETE (simulated)`);
+    return accum(payload, "deleted", { id, name: cfg?.name });
+  } }],
+};
+
+const wsRolesOp: Op = {
+  id: "wsroles",
+  providers: [{ name: "api", supports: anyHost, async run(ctx) {
+    if (ctx.drime) {
+      ctx.log("wsroles[api]: GET /workspace_roles (live)");
+      const j: any = await ctx.drime.request("GET", "/workspace_roles");
+      const entries = (j?.pagination?.data ?? []).map((r: any) => ({ id: r.id, name: r.name, type: r.type, description: r.description ?? null }));
+      return { entries };
+    }
+    ctx.log("wsroles[api]: GET /workspace_roles (simulated)");
+    const entries = [
+      { id: 1, name: "Workspace Member", type: "workspace", description: null },
+      { id: 2, name: "Workspace Admin", type: "workspace", description: null },
+      { id: 3, name: "Workspace Owner", type: "workspace", description: null },
+    ];
+    return { entries };
+  } }],
+};
+
 export const ops: Record<string, Op> = Object.fromEntries(
   [fetchOp, ffmpegOp, uploadOp, listOp, meOp, usageOp, walkOp, setOp, notifyOp, trashOp,
-   mkdirOp, moveOp, copyOp, starOp, restoreOp, tagOp, searchOp, unshareOp].map((o) => [o.id, o]),
+   mkdirOp, moveOp, copyOp, starOp, restoreOp, tagOp, searchOp, unshareOp,
+   workspacesOp, wsCreateOp, wsInfoOp, wsRenameOp, wsDeleteOp, wsRolesOp].map((o) => [o.id, o]),
 );

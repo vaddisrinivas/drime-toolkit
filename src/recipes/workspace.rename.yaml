@@ -1,0 +1,18 @@
+# maturity: live — spec-backed (PUT /workspace/{id})
+id: workspace.rename
+summary: Rename a workspace
+examples:
+  - drime workspace rename 1873 "Household"
+effects: write
+needs: [api]
+providers: [api]
+args:
+  id: { type: number, desc: Workspace id }
+  name: { type: string, desc: New workspace name }
+steps:
+  - op: wsrename
+    with: { id: "{{input.id}}", name: "{{input.name}}" }
+    as: ws
+  - op: set
+    with:
+      workspace: "{{vars.ws.entry}}"

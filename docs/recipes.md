@@ -50,7 +50,8 @@ truthiness and `!path`. That is the whole branching grammar — no arbitrary cod
 ## Ops
 
 Shared verbs (`src/ops.ts`): `fetch`, `upload`, `list`, `walk`, `search`, `me`, `usage`,
-`mkdir`, `move`, `copy`, `star`, `restore`, `tag`, `trash`, `unshare`, `set`, `notify`.
+`mkdir`, `move`, `copy`, `star`, `restore`, `tag`, `trash`, `unshare`, `set`, `notify`,
+`workspaces`, `wscreate`, `wsinfo`, `wsrename`, `wsdelete`, `wsroles`.
 Custom ops (`src/custom-ops.ts`): `thumbnail`, `sharelink`, `render`.
 
 Each op declares ordered **providers**; the kernel runs the first whose `supports(host)`
@@ -77,3 +78,30 @@ steps:
     do:
       - { op: copy, with: { id: "{{item.id}}", to: "{{input.into}}/snapshot" } }
 ```
+
+## Workspace admin
+
+The `workspace.*` group manages Drime **workspaces** — useful on lifetime-deal accounts
+that get no family sharing but up to 100 workspaces, so each workspace stands in for a
+pseudo account. Every recipe is backed by a documented endpoint in
+`spec/drime.openapi.yaml`:
+
+| Recipe | Effects | Endpoint |
+|--------|---------|----------|
+| `workspace.ls` | read | `GET /me/workspaces` (name, `members_count`, role) |
+| `workspace.create <name>` | write | `POST /workspace` |
+| `workspace.info <id>` | read | `GET /workspace/{id}` |
+| `workspace.rename <id> <name>` | write | `PUT /workspace/{id}` |
+| `workspace.delete <id>` | destructive | `DELETE /workspace/{id}` (Laravel `_method` spoofing) |
+| `workspace.roles` | read | `GET /workspace_roles` |
+| `workspace.usage` | read | `GET /user/space-usage` |
+
+### Pending: workspace member management
+
+Inviting members, removing users, assigning per-member roles, and setting per-user
+storage limits are **not implemented**: those endpoints are **not present** in
+`spec/drime.openapi.yaml`. The spec lists a `workspace_members.invite` *permission* name
+in the `/me/workspaces` example, but no request path, method, or body for it — so we do
+not invent or guess one. These await endpoint discovery against a live account (e.g. via
+the `webapp-api-recon` flow) before any recipe is added. Until then, manage members in
+the Drime web UI.

@@ -1,0 +1,14 @@
+# maturity: live — spec-backed (DELETE /workspace/{id} via Laravel _method spoofing)
+# Destructive: only the workspace owner can delete, and it is gated by the confirm hook.
+id: workspace.delete
+summary: Delete a workspace by id
+examples:
+  - drime workspace delete 1874
+effects: destructive
+needs: [api]
+providers: [api]
+args:
+  id: { type: number, desc: Workspace id to delete }
+steps:
+  - op: wsdelete
+    with: { id: "{{input.id}}" }
