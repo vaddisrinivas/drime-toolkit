@@ -3911,13 +3911,13 @@ paths:
     get:
       tags:
         - Tracking
-      summary: Is a file tracked (Send & Track)
+      summary: Tracking stats for a file (Send & Track)
       operationId: getTrackInfo
       description: >
-        Returns whether tracking is enabled for a file entry. Per-view events
-        are listed by
-
-        GET /track/{entryId}/links and GET /track/all.
+        Returns the per-view event log for a tracked file entry: one record per
+        view or download, with timestamp, IP and (when available) location,
+        viewer user id and email. Aggregate counts across all tracked files are
+        in GET /track/all.
       parameters:
         - name: id
           in: path
@@ -3925,21 +3925,27 @@ paths:
           schema:
             type: integer
           description: File entry ID
+        - name: workspaceId
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int64
       responses:
         "200":
-          description: Successfully retrieved tracking info
+          description: Successfully retrieved tracking stats
           content:
             application/json:
               schema:
                 type: object
                 properties:
-                  isTracked:
-                    type: boolean
-                  isLimited:
-                    type: boolean
                   status:
                     type: string
                     example: success
+                  views:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/TrackingEvent"
         "401":
           $ref: "#/components/responses/401-Response"
         "404":

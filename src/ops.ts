@@ -731,10 +731,80 @@ const notificationsOp: Op = {
   } }],
 };
 
+// ---- Send & Track: the documented /track/* endpoints. Share links can record who
+// viewed/downloaded a file; these ops toggle that, list tracked files with aggregate
+// counts, and pull the per-view event log for one file. Live hits the real API, else
+// simulates with the exact response shapes from docs.drime.cloud/api-reference/tracking. ----
+const trackSetOp: Op = {
+  id: "trackset",
+  providers: [{ name: "api", supports: anyHost, async run(ctx, payload, _input, cfg) {
+    const id = cfg?.id;
+    const tracked = cfg?.tracked === true || String(cfg?.tracked) === "true";
+    if (ctx.drime && id != null) {
+      ctx.log(`trackset[api]: POST /track/setTracked {file_id:${id}, tracked:${tracked}} (live)`);
+      await ctx.drime.request("POST", "/track/setTracked", { body: { file_id: Number(id), tracked } });
+    } else ctx.log(`trackset[api]: POST /track/setTracked {file_id:${id}, tracked:${tracked}} (simulated)`);
+    return accum(payload, "tracked", { id: id != null ? Number(id) : id, tracked });
+  } }],
+};
+
+const trackListOp: Op = {
+  id: "trackls",
+  providers: [{ name: "api", supports: anyHost, async run(ctx) {
+    if (ctx.drime) {
+      ctx.log("trackls[api]: GET /track/all (live)");
+      const entries: any[] = [];
+      for await (const f of ctx.drime.paginate<any>("/track/all")) {
+        entries.push({ id: f.id, name: f.name, type: f.type ?? null, sizeBytes: f.file_size ?? null, views: f.views_number ?? 0, downloads: f.dl_number ?? 0 });
+      }
+      return { entries };
+    }
+    ctx.log("trackls[api]: GET /track/all (simulated)");
+    return { entries: [
+      { id: 487159699, name: "proposal.pdf", type: "pdf", sizeBytes: 2048576, views: 15, downloads: 3 },
+      { id: 487159700, name: "contract.pdf", type: "pdf", sizeBytes: 51200, views: 4, downloads: 1 },
+    ] };
+  } }],
+};
+
+// Shape the /track/infos event log into aggregate counts + a compact event list, and
+// append one table row to the `files` accumulator so report.engagement assembles a table.
+const shapeStats = (id: any, name: any, views: any[]) => ({
+  id: id != null ? Number(id) : id,
+  name: name ?? null,
+  views: views.filter((v) => v?.action === "view").length,
+  downloads: views.filter((v) => v?.action === "download").length,
+  events: views.map((v) => ({ action: v?.action, date: v?.date ?? null, ip: v?.ip ?? null, location: v?.location ?? null, email: v?.email ?? null })),
+});
+
+const trackStatsOp: Op = {
+  id: "trackstats",
+  providers: [{ name: "api", supports: anyHost, async run(ctx, payload, _input, cfg) {
+    const id = cfg?.id, name = cfg?.name;
+    let views: any[];
+    if (ctx.drime) {
+      ctx.log(`trackstats[api]: GET /track/infos/${id} (live)`);
+      const j: any = await ctx.drime.request("GET", `/track/infos/${id}`);
+      views = Array.isArray(j?.views) ? j.views : [];
+    } else {
+      ctx.log(`trackstats[api]: GET /track/infos/${id} (simulated)`);
+      views = [
+        { id: 1, file_id: Number(id), ip: "192.168.1.100", date: "2025-12-28 06:42:58", action: "view", location: "Paris, France", user_id: null, email: null },
+        { id: 2, file_id: Number(id), ip: "10.0.0.4", date: "2025-12-28 07:15:10", action: "download", location: "Lyon, France", user_id: 12345, email: "viewer@example.com" },
+        { id: 3, file_id: Number(id), ip: "192.168.1.100", date: "2025-12-28 09:01:22", action: "view", location: "Paris, France", user_id: null, email: null },
+      ];
+    }
+    const row = shapeStats(id, name, views);
+    // `entry` serves track.stats (one file); `files` accumulates rows for report.engagement.
+    return { ...accum(payload, "files", { id: row.id, name: row.name, views: row.views, downloads: row.downloads }), entry: row };
+  } }],
+};
+
 export const ops: Record<string, Op> = Object.fromEntries(
   [fetchOp, ffmpegOp, uploadOp, listOp, meOp, usageOp, walkOp, setOp, notifyOp, trashOp,
    mkdirOp, moveOp, copyOp, starOp, restoreOp, tagOp, searchOp, unshareOp,
    workspacesOp, wsCreateOp, wsInfoOp, wsRenameOp, wsDeleteOp, wsRolesOp,
    extractOp, convertOp, verifyOp, metadataOp, folderPathOp, folderCountOp, availNameOp,
-   notesListOp, noteGetOp, noteCreateOp, notesDigestOp, notificationsOp].map((o) => [o.id, o]),
+   notesListOp, noteGetOp, noteCreateOp, notesDigestOp, notificationsOp,
+   trackSetOp, trackListOp, trackStatsOp].map((o) => [o.id, o]),
 );

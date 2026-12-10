@@ -1,0 +1,10 @@
+# maturity: live — spec-backed (GET /track/all). Lists tracked files with aggregate counts.
+id: track.ls
+summary: List tracked files with view/download counts
+examples:
+  - drime track ls
+effects: read
+needs: [api]
+providers: [api]
+steps:
+  - op: trackls

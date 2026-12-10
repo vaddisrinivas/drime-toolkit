@@ -205,3 +205,32 @@ Spec-backed verbs over Drime's documented notes and notification endpoints.
 - **`notify.inbox`** handles either response envelope — Drime's `/notifications` returns a
   Laravel `pagination` object, so the op reads `pagination.data` and surfaces `total`.
   `--limit` maps to `per_page`.
+
+## Send & Track: `track.*` + `report.engagement`
+
+Drime share links can record who viewed or downloaded a file ("Send & Track"). The
+`track.*` group drives the documented `/track/*` endpoints in `spec/drime.openapi.yaml`;
+`report.engagement` composes them into one table — no new op code beyond `trackls`,
+`trackstats`, and the shared `foreach`/accumulator grammar.
+
+| Recipe | Effects | Endpoint |
+|--------|---------|----------|
+| `track.on <id>` | write | `POST /track/setTracked` `{file_id, tracked:true}` |
+| `track.off <id>` | write | `POST /track/setTracked` `{file_id, tracked:false}` |
+| `track.ls` | read | `GET /track/all` (per-file `views_number`, `dl_number`) |
+| `track.stats <id>` | read | `GET /track/infos/{id}` (per-view event log) |
+| `report.engagement` | read | `GET /track/all` → `foreach` `GET /track/infos/{id}` |
+
+- **`track.on` / `track.off`** (`trackset`) toggle the tracked flag for one file entry.
+  Both map to the same `POST /track/setTracked`, differing only in the `tracked` literal.
+- **`track.ls`** (`trackls`) lists every tracked file with its aggregate view/download
+  counts, paginated via the SDK's `paginate` (`/track/all` nests rows under `pagination`).
+- **`track.stats`** (`trackstats` → `set`) returns the per-view **event log** for one file
+  — `GET /track/infos/{id}` yields `views[]` (each `view`/`download` with date, IP,
+  location, and viewer email when logged in), which the op folds into `{views, downloads,
+  events}` counts. (The spec's older `isTracked/isLimited` shape was corrected to this
+  event-log response per `docs.drime.cloud/api-reference/tracking/get-tracking-stats`.)
+- **`report.engagement`** (`trackls` → `foreach` `trackstats`) walks every tracked file and
+  pulls its event log; each `trackstats` pass appends a `{id, name, views, downloads}` row
+  to the `files` accumulator (the same loop-threading `files.bulk-share` uses for links),
+  so the result is a ready-to-render engagement table.

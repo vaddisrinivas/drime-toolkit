@@ -243,6 +243,51 @@ test("workspace.usage: reuses the space-usage op", async () => {
   assert.ok((r.result.usage as any).usedGB >= 0, "surfaces a usage figure");
 });
 
+test("track.on / track.off: POST /track/setTracked toggles the flag (simulated)", async () => {
+  const on = await run(byId("track.on")!, { id: 487159699 }, { host: "extension", confirm: () => true });
+  assert.equal(on.ok, true, on.error);
+  assert.equal(on.providersUsed.trackset, "api");
+  assert.deepEqual((on.result.tracked as any[])[0], { id: 487159699, tracked: true });
+
+  const off = await run(byId("track.off")!, { id: 487159699 }, { host: "cli", confirm: () => true });
+  assert.equal(off.ok, true, off.error);
+  assert.deepEqual((off.result.tracked as any[])[0], { id: 487159699, tracked: false });
+});
+
+test("track.ls: GET /track/all lists tracked files with view/download counts", async () => {
+  const r = await run(byId("track.ls")!, {}, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.trackls, "api");
+  const entries = r.result.entries as any[];
+  assert.equal(entries.length, 2);
+  assert.ok(entries.every((e) => "views" in e && "downloads" in e), "each row carries views + downloads");
+  assert.equal(entries[0].views, 15);
+});
+
+test("track.stats: GET /track/infos/{id} returns counts + event log for one file", async () => {
+  const r = await run(byId("track.stats")!, { id: 487159699 }, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.trackstats, "api");
+  const s = r.result.stats as any;
+  assert.equal(s.id, 487159699);
+  assert.equal(s.views, 2); // two view events in the simulated log
+  assert.equal(s.downloads, 1); // one download event
+  assert.equal(s.events.length, 3);
+  assert.equal(s.events[0].action, "view");
+});
+
+test("report.engagement: composite assembles a views/downloads table over all tracked files", async () => {
+  const r = await run(byId("report.engagement")!, {}, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.trackls, "api");
+  assert.equal(r.providersUsed.trackstats, "api"); // the per-file loop fired
+  const files = r.result.files as any[];
+  assert.equal(files.length, 2, "one row per tracked file");
+  assert.ok(files.every((f) => "id" in f && "name" in f && "views" in f && "downloads" in f), "each row is a table entry");
+  assert.equal(files[0].name, "proposal.pdf");
+  assert.equal(files[0].views, 2); // counts derived from the per-file event log
+});
+
 const EML = [
   "From: Alice <alice@example.com>",
   "To: Bob <bob@example.com>",
