@@ -10,9 +10,13 @@ args:
   query: { type: string, desc: search query }
 options:
   allow-download: { type: boolean, default: true, desc: allow downloads via the links }
+  track: { type: boolean, default: true, desc: enable Send & Track on each shared file (POST /track/setTracked) }
 steps:
   - { op: search, as: hits, with: { query: "{{input.query}}" } }
   - foreach: vars.hits.entries
     as: e
     do:
       - { custom: sharelink, with: { id: "{{item.id}}", allow-download: "{{input.allow-download}}" } }
+      - when: "input.track == true"
+        do:
+          - { op: trackset, with: { id: "{{item.id}}", tracked: true } }

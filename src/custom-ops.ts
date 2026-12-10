@@ -85,12 +85,12 @@ const sharelink: Op = {
         if (ctx.drime && entryId != null) {
           ctx.log(`sharelink[api]: POST /file-entries/${entryId}/shareable-link (live)`);
           const link = await ctx.drime.shareLink(entryId, { allowDownload: !!allowDownload, password, expiresAt });
-          return { ...payload, location: link.url, shareUrl: link.url, shareHash: link.hash, shares: shares.concat([{ id: entryId, url: link.url }]) };
+          return { ...payload, location: link.url, shareUrl: link.url, shareHash: link.hash, trackId: entryId, shares: shares.concat([{ id: entryId, url: link.url }]) };
         }
         const id = Math.random().toString(36).slice(2, 8);
         const url = `drime://share/${id}`;
         ctx.log(`sharelink[api]: POST /file-entries/${raw}/shareable-link expires=${expiresAt ?? "never"} download=${allowDownload} (simulated)`);
-        return { ...payload, location: url, shareUrl: url, shares: shares.concat([{ id: entryId ?? raw, url }]) };
+        return { ...payload, location: url, shareUrl: url, trackId: entryId, shares: shares.concat([{ id: entryId ?? raw, url }]) };
       },
     },
   ],

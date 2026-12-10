@@ -14,6 +14,7 @@ options:
   allowDownload: { type: boolean, optional: true }
   password: { type: string, optional: true }
   expires: { type: string, optional: true, desc: ISO expiry }
+  track: { type: boolean, default: true, desc: also enable Send & Track on the shared entry (POST /track/setTracked); only fires when the entry resolved to a numeric id }
 steps:
   - op: set                       # stand-in for resolvePath(entry)
     with: { entryId: "{{input.entry}}" }
@@ -30,3 +31,9 @@ steps:
     with:
       linkUrl: "{{payload.location}}"
       passwordProtected: "{{input.password}}"
+  - when: "input.track == true"   # Send & Track: measure who opens the link
+    do:
+      - when: payload.trackId     # only when sharelink resolved a numeric entry id
+        do:
+          - op: trackset
+            with: { id: "{{payload.trackId}}", tracked: true }
