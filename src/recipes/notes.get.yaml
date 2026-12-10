@@ -1,0 +1,11 @@
+# maturity: live — net-new workflow over a spec-backed op (GET /getNote/{id})
+id: notes.get
+summary: Show a single Drime note by id
+examples:
+  - drime notes get 2
+effects: read
+needs: [api]
+args:
+  id: { type: number, desc: Note id to fetch }
+steps:
+  - { op: noteget, with: { id: "{{input.id}}" } }

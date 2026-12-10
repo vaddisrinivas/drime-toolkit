@@ -629,6 +629,48 @@ test("backup.3-2-1: upload -> verify-integrity -> copy into a second folder (wri
   assert.equal((r.result.copied as any[])[0].to, "Backups/2026");
 });
 
+test("notes.ls: lists notes via the simulated GET /notes path", async () => {
+  const r = await run(byId("notes.ls")!, {}, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.noteslist, "api");
+  const entries = r.result.entries as any[];
+  assert.ok(entries.length >= 1, "returns notes");
+  assert.ok("title" in entries[0] && "body" in entries[0], "note shape");
+});
+
+test("notes.get: fetches one note by id (simulated GET /getNote/{id})", async () => {
+  const r = await run(byId("notes.get")!, { id: 2 }, { host: "browser", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.noteget, "api");
+  assert.equal((r.result.entry as any).id, 2);
+});
+
+test("notes.new: creates a note (simulated POST /notes/create)", async () => {
+  const r = await run(byId("notes.new")!, { title: "Ship it", body: "ok" }, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.notecreate, "api");
+  assert.equal((r.result.entry as any).title, "Ship it");
+});
+
+test("notes.digest: folds every note into one markdown document (pure)", async () => {
+  const r = await run(byId("notes.digest")!, {}, { host: "extension", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.notesdigest, "pure");
+  const view = r.result.view as any;
+  assert.equal(view.kind, "markdown");
+  assert.match(r.result.markdown as string, /# Notes digest/);
+  assert.match(r.result.markdown as string, /## /); // at least one note heading
+});
+
+test("notify.inbox: lists recent notifications (simulated GET /notifications)", async () => {
+  const r = await run(byId("notify.inbox")!, { limit: 1 }, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.notifications, "api");
+  const entries = r.result.entries as any[];
+  assert.equal(entries.length, 1, "limit honored");
+  assert.ok("read" in entries[0], "notification shape");
+});
+
 test("effects gate blocks when confirm denies (write only)", async () => {
   const f = byId("media.convert")!;
   const denied = await run(f, { input: "sample" }, { host: "cli", confirm: () => false });

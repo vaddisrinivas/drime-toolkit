@@ -629,9 +629,112 @@ const availNameOp: Op = {
   } }],
 };
 
+// ---- notes: SPEC-BACKED verbs over the documented /notes* endpoints. Each hits a
+// published endpoint live, else simulates. `notesDigest` is a pure composer: it reads
+// every note and concatenates title + body into one markdown document (no extra API). ----
+const noteFields = (n: any) => ({
+  id: n?.id, title: n?.title ?? "", body: n?.body ?? "",
+  created_at: n?.created_at ?? null, updated_at: n?.updated_at ?? null,
+});
+// /notes may answer with a bare array (per spec) or a Laravel-paginated envelope.
+const noteArray = (j: any): any[] =>
+  Array.isArray(j) ? j : Array.isArray(j?.data) ? j.data : Array.isArray(j?.pagination?.data) ? j.pagination.data : [];
+
+const SIM_NOTES = [
+  { id: 1, title: "Groceries", body: "Milk, eggs, bread", created_at: "2026-12-01T09:00:00Z", updated_at: "2026-12-02T10:00:00Z" },
+  { id: 2, title: "Ideas", body: "Ship the notes recipes.\nWrite the digest.", created_at: "2026-12-03T09:00:00Z", updated_at: "2026-12-03T09:00:00Z" },
+];
+
+const notesListOp: Op = {
+  id: "noteslist",
+  providers: [{ name: "api", supports: anyHost, async run(ctx) {
+    if (ctx.drime) {
+      ctx.log("noteslist[api]: GET /notes (live)");
+      const j: any = await ctx.drime.request("GET", "/notes");
+      return { entries: noteArray(j).map(noteFields) };
+    }
+    ctx.log("noteslist[api]: GET /notes (simulated)");
+    return { entries: SIM_NOTES.map(noteFields) };
+  } }],
+};
+
+const noteGetOp: Op = {
+  id: "noteget",
+  providers: [{ name: "api", supports: anyHost, async run(ctx, payload, input, cfg) {
+    const id = cfg?.id ?? input?.id;
+    if (ctx.drime) {
+      ctx.log(`noteget[api]: GET /getNote/${id} (live)`);
+      const j: any = await ctx.drime.request("GET", `/getNote/${id}`);
+      return { ...payload, entry: noteFields(j?.data ?? j?.note ?? j) };
+    }
+    ctx.log(`noteget[api]: GET /getNote/${id} (simulated)`);
+    const hit = SIM_NOTES.find((n) => String(n.id) === String(id)) ?? SIM_NOTES[0];
+    return { ...payload, entry: noteFields(hit) };
+  } }],
+};
+
+const noteCreateOp: Op = {
+  id: "notecreate",
+  providers: [{ name: "api", supports: anyHost, async run(ctx, payload, _input, cfg) {
+    const title = String(cfg?.title ?? "");
+    const body = String(cfg?.body ?? "");
+    if (ctx.drime) {
+      ctx.log(`notecreate[api]: POST /notes/create {title:"${title}"} (live)`);
+      const j: any = await ctx.drime.request("POST", "/notes/create", { body: { title, body } });
+      return { ...payload, entry: noteFields(j?.note ?? j?.data ?? j) };
+    }
+    ctx.log(`notecreate[api]: POST /notes/create {title:"${title}"} (simulated)`);
+    return { ...payload, entry: noteFields({ id: 9001, title, body, created_at: "2026-12-10T00:00:00Z", updated_at: "2026-12-10T00:00:00Z" }) };
+  } }],
+};
+
+const notesDigestOp: Op = {
+  id: "notesdigest",
+  // pure composer: reads every note (live or simulated) and folds it into one markdown doc.
+  providers: [{ name: "pure", supports: anyHost, async run(ctx, payload) {
+    let notes: any[];
+    if (ctx.drime) {
+      ctx.log("notesdigest[pure]: GET /notes -> markdown (live)");
+      notes = noteArray(await ctx.drime.request("GET", "/notes")).map(noteFields);
+    } else {
+      ctx.log("notesdigest[pure]: GET /notes -> markdown (simulated)");
+      notes = SIM_NOTES.map(noteFields);
+    }
+    const text = ["# Notes digest", "", `_${notes.length} note(s)_`, ""]
+      .concat(notes.flatMap((n) => [`## ${n.title || "(untitled)"}`, "", n.body || "", ""]))
+      .join("\n").replace(/\n+$/, "\n");
+    const view = { kind: "markdown" as const, text };
+    return { ...payload, entries: notes, markdown: text, view };
+  } }],
+};
+
+const notificationsOp: Op = {
+  id: "notifications",
+  providers: [{ name: "api", supports: anyHost, async run(ctx, payload, input, cfg) {
+    const limit = Number(cfg?.limit ?? input?.limit ?? 10);
+    if (ctx.drime) {
+      ctx.log(`notifications[api]: GET /notifications per_page=${limit} (live)`);
+      const j: any = await ctx.drime.request("GET", "/notifications", { query: { per_page: limit, page: 1 } });
+      const data = j?.pagination?.data ?? j?.data ?? [];
+      const entries = data.map((n: any) => ({
+        id: n?.id, type: n?.type ?? null, read: n?.read_at != null,
+        time: n?.created_at ?? null, data: n?.data ?? null,
+      }));
+      return { ...payload, entries, total: j?.pagination?.total ?? entries.length };
+    }
+    ctx.log(`notifications[api]: GET /notifications per_page=${limit} (simulated)`);
+    const entries = [
+      { id: "a1", type: "FileShared", read: false, time: "2026-12-10T08:00:00Z", data: { message: "Alice shared report.pdf" } },
+      { id: "a2", type: "StorageWarning", read: true, time: "2026-12-09T12:00:00Z", data: { message: "You are at 80% of your storage" } },
+    ].slice(0, limit);
+    return { ...payload, entries, total: entries.length };
+  } }],
+};
+
 export const ops: Record<string, Op> = Object.fromEntries(
   [fetchOp, ffmpegOp, uploadOp, listOp, meOp, usageOp, walkOp, setOp, notifyOp, trashOp,
    mkdirOp, moveOp, copyOp, starOp, restoreOp, tagOp, searchOp, unshareOp,
    workspacesOp, wsCreateOp, wsInfoOp, wsRenameOp, wsDeleteOp, wsRolesOp,
-   extractOp, convertOp, verifyOp, metadataOp, folderPathOp, folderCountOp, availNameOp].map((o) => [o.id, o]),
+   extractOp, convertOp, verifyOp, metadataOp, folderPathOp, folderCountOp, availNameOp,
+   notesListOp, noteGetOp, noteCreateOp, notesDigestOp, notificationsOp].map((o) => [o.id, o]),
 );
