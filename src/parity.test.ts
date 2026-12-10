@@ -12,6 +12,7 @@ import { generateExtension } from "./surfaces/extension.ts";
 import { resolveProvider, run } from "./kernel.ts";
 import { compileOne } from "./compile.ts";
 import { buildView } from "./viewers.ts";
+import { loadIndex, resolveIndexPath, resetSimulatedEntries, setSimulatedEntries, type IndexEntry } from "./index-store.ts";
 import type { OpCtx } from "./ops.ts";
 import type { Host } from "./registry.ts";
 
@@ -39,13 +40,28 @@ test("runtime parity: every feature resolves a provider for every op on EVERY ho
   // The real guarantee behind "install only the Chrome extension and all of it works":
   // not just that a surface *lists* a feature, but that every op it uses has a provider
   // that supports that host. If any op can't resolve on 'extension', this goes red.
+  //
+  // The lone exception is the STATEFUL local-index capability: its ops touch the
+  // local filesystem (native:fs), so like the native:fs providers in ops.ts they
+  // support cli/daemon only. Such a feature is required to run fully on cli+daemon,
+  // and must simply be ALL-OR-NOTHING on every other host (never half-resolved).
   const hosts: Host[] = ["cli", "daemon", "browser", "extension"];
   const ctx = (host: Host): OpCtx => ({ host, log() {}, bridge: "http://localhost:7777", vars: {}, providersUsed: {} });
+  const resolvesOn = (op: string, host: Host) => !!resolveProvider(op, host, ctx(host));
   for (const f of registry) {
+    const localOnly = f.run.ops.some((op) => !resolvesOn(op, "extension"));
     for (const host of hosts) {
-      const c = ctx(host);
+      const anyResolves = f.run.ops.some((op) => resolvesOn(op, host));
       for (const op of f.run.ops) {
-        assert.ok(resolveProvider(op, host, c), `${f.id}: op '${op}' has NO provider on host '${host}'`);
+        const got = resolvesOn(op, host);
+        if (host === "cli" || host === "daemon") {
+          assert.ok(got, `${f.id}: op '${op}' has NO provider on host '${host}'`);
+        } else if (!localOnly) {
+          assert.ok(got, `${f.id}: op '${op}' has NO provider on host '${host}'`);
+        } else {
+          // local-only feature on a non-local host: all-or-nothing (no half-resolution)
+          assert.equal(got, anyResolves, `${f.id}: op '${op}' half-resolves on host '${host}'`);
+        }
       }
     }
   }
@@ -376,6 +392,98 @@ test("grammar: foreach threads the accumulator payload back to the parent", asyn
   const r = await run(f, {}, { host: "cli", confirm: () => true });
   assert.equal(r.ok, true, r.error);
   assert.equal((r.result.starred as any[]).length, 4); // all 4 simulated walk entries, not lost in the loop
+});
+
+// ---- local file index (the one stateful capability) ----
+const tmpIndex = () => join(tmpdir(), `drime-index-${Date.now()}-${Math.random().toString(36).slice(2)}.json`);
+
+test("index.build then index.find: builds a local index and finds instantly (no API)", async () => {
+  resetSimulatedEntries();
+  const index = tmpIndex();
+
+  const built = await run(byId("index.build")!, { index }, { host: "cli", confirm: () => true });
+  assert.equal(built.ok, true, built.error);
+  assert.equal(built.providersUsed.indexBuild, "native:fs");
+  assert.equal(built.result.count, 5, "indexed all 5 simulated entries");
+
+  // the JSON is actually persisted with a watermark
+  const onDisk = await loadIndex(index);
+  assert.equal(onDisk.entries.length, 5);
+  assert.ok(onDisk.lastSync, "build records a lastSync watermark");
+
+  // substring lookup
+  const hit = await run(byId("index.find")!, { query: "invoice", index }, { host: "cli", confirm: () => true });
+  assert.equal(hit.ok, true, hit.error);
+  assert.equal((hit.result.entries as IndexEntry[]).length, 1);
+  assert.equal((hit.result.entries as IndexEntry[])[0].name, "invoice-2026.pdf");
+
+  // simple glob over name/path
+  const glob = await run(byId("index.find")!, { query: "*.pdf", index }, { host: "cli", confirm: () => true });
+  assert.equal((glob.result.entries as IndexEntry[]).length, 2, "two pdfs match *.pdf");
+});
+
+test("index.sync: computes added/modified/deleted delta since last sync", async () => {
+  resetSimulatedEntries();
+  const index = tmpIndex();
+
+  await run(byId("index.build")!, { index }, { host: "cli", confirm: () => true });
+
+  // mutate the (simulated) drive: add id 6, modify id 2 (bump updated_at past the watermark), delete id 5
+  const next: IndexEntry[] = [
+    { id: 1, name: "Documents", path: "Documents", parent_id: null, size: 0, type: "folder", updated_at: "2026-01-01T00:00:00.000Z" },
+    { id: 2, name: "report.pdf", path: "Documents/report.pdf", parent_id: 1, size: 24000, hash: "h2b", type: "pdf", updated_at: "2026-06-01T00:00:00.000Z" },
+    { id: 3, name: "invoice-2026.pdf", path: "Documents/invoice-2026.pdf", parent_id: 1, size: 8000, hash: "h3", type: "pdf", updated_at: "2026-01-03T00:00:00.000Z" },
+    { id: 4, name: "Photos", path: "Photos", parent_id: null, size: 0, type: "folder", updated_at: "2026-01-01T00:00:00.000Z" },
+    { id: 6, name: "new.txt", path: "new.txt", parent_id: null, size: 12, hash: "h6", type: "text", updated_at: "2026-06-02T00:00:00.000Z" },
+  ];
+  setSimulatedEntries(next);
+
+  const synced = await run(byId("index.sync")!, { index }, { host: "cli", confirm: () => true });
+  assert.equal(synced.ok, true, synced.error);
+  assert.deepEqual(synced.result.counts, { added: 1, modified: 1, deleted: 1 });
+  const delta = synced.result.delta as { added: IndexEntry[]; modified: IndexEntry[]; deleted: IndexEntry[] };
+  assert.equal(delta.added[0].id, 6);
+  assert.equal(delta.modified[0].id, 2);
+  assert.equal(delta.deleted[0].id, 5);
+
+  // index was rewritten to the new crawl + fresh watermark; sync auto-ran backup (simulated here)
+  const onDisk = await loadIndex(index);
+  assert.equal(onDisk.entries.length, 5);
+  assert.ok(onDisk.lastSync);
+  assert.equal((synced.result.backup as any).simulated, true, "sync auto-backs-up (simulated with no live client)");
+
+  resetSimulatedEntries();
+});
+
+test("index.status: reports count + lastSync for a built index", async () => {
+  resetSimulatedEntries();
+  const index = tmpIndex();
+  await run(byId("index.build")!, { index }, { host: "cli", confirm: () => true });
+  const st = await run(byId("index.status")!, { index }, { host: "cli", confirm: () => true });
+  assert.equal(st.ok, true, st.error);
+  assert.equal(st.result.count, 5);
+  assert.equal(st.result.exists, true);
+  assert.ok(st.result.lastSync);
+  assert.equal(typeof st.result.driftSeconds, "number");
+});
+
+test("index.find on a missing index returns empty (no throw, no API)", async () => {
+  const index = tmpIndex(); // never built
+  const r = await run(byId("index.find")!, { query: "anything", index }, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal((r.result.entries as IndexEntry[]).length, 0);
+});
+
+test("index ops are cli/daemon-only (no provider on the extension host)", () => {
+  const ctx: OpCtx = { host: "extension", log() {}, vars: {}, providersUsed: {} };
+  assert.equal(resolveProvider("indexBuild", "extension", ctx), undefined);
+  assert.equal(resolveProvider("indexFind", "cli", { ...ctx, host: "cli" })?.name, "native:fs");
+});
+
+test("resolveIndexPath: flag > DRIME_INDEX env > default", () => {
+  assert.equal(resolveIndexPath("/x/a.json", {}), "/x/a.json");
+  assert.equal(resolveIndexPath(undefined, { DRIME_INDEX: "/y/b.json" }), "/y/b.json");
+  assert.match(resolveIndexPath(undefined, {}), /\.drime\/index\.json$/);
 });
 
 test("effects gate blocks when confirm denies (write only)", async () => {

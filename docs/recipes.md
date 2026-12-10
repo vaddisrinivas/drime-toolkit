@@ -52,12 +52,32 @@ truthiness and `!path`. That is the whole branching grammar — no arbitrary cod
 Shared verbs (`src/ops.ts`): `fetch`, `upload`, `list`, `walk`, `search`, `me`, `usage`,
 `mkdir`, `move`, `copy`, `star`, `restore`, `tag`, `trash`, `unshare`, `set`, `notify`,
 `workspaces`, `wscreate`, `wsinfo`, `wsrename`, `wsdelete`, `wsroles`.
-Custom ops (`src/custom-ops.ts`): `thumbnail`, `sharelink`, `render`.
+Custom ops (`src/custom-ops.ts`): `thumbnail`, `sharelink`, `render`, and the local
+file-index ops `indexBuild`, `indexFind`, `indexSync`, `indexStatus`, `indexBackup`,
+`indexRestore`.
 
 Each op declares ordered **providers**; the kernel runs the first whose `supports(host)`
 holds. That's how one definition uses native ffmpeg on the CLI and ffmpeg.wasm in a
 browser. **Every op a recipe uses must resolve on every host** (`cli`, `daemon`,
-`browser`, `extension`) or the parity test fails.
+`browser`, `extension`) or the parity test fails — the one exception is a local-only
+feature (see below).
+
+## Local-only (stateful) ops
+
+Most recipes are pure, stateless pipelines over the live API. The local **file index**
+(`src/index-store.ts`) is the one stateful capability: it keeps a persistent JSON mirror
+of the drive on disk, so its ops touch the local filesystem and resolve on `cli`/`daemon`
+only — exactly like the `native:fs` providers in `ops.ts`. On `browser`/`extension` they
+legitimately have **no** provider; the runtime-parity test treats such a feature as
+all-or-nothing per host (it must run on `cli`+`daemon`, and must never half-resolve
+elsewhere). The index path defaults to `~/.drime/index.json`, overridable with the
+`--index <path>` flag or the `DRIME_INDEX` env var (resolved by `resolveIndexPath`).
+
+All drive access still goes through the **official API only**: `index.build`/`index.sync`
+crawl with the paginated `list`, and `index.backup`/`index.restore` use `ensureFolder` +
+`uploadFile` / `downloadBytes`. There is no server-side changes endpoint, so `index.sync`
+computes the added/modified/deleted delta client-side from `updated_at` and the id set
+difference against the stored `lastSync` watermark.
 
 ## Example
 

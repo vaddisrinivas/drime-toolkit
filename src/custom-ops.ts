@@ -8,6 +8,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { exec, type Op } from "./ops.ts";
 import { buildView } from "./viewers.ts";
+import {
+  crawl,
+  computeDelta,
+  findEntries,
+  indexBytes,
+  loadIndex,
+  resolveIndexPath,
+  saveIndex,
+  type IndexFile,
+} from "./index-store.ts";
 
 const onHosts =
   (...h: string[]) =>
@@ -102,4 +112,165 @@ const render: Op = {
   ],
 };
 
-export const customOps: Record<string, Op> = Object.fromEntries([thumbnail, sharelink, render].map((o) => [o.id, o]));
+// ---- LOCAL FILE INDEX ops (the one stateful capability) --------------------
+// All of these touch the local fs (the persistent index JSON) and so are
+// cli/daemon-only, mirroring the native:fs providers in ops.ts. On browser/
+// extension hosts they legitimately have no provider — the kernel reports that
+// rather than pretending. The crawl/backup/restore hit ONLY the official API
+// (list/paginate/uploadFile/downloadBytes/ensureFolder); deltas are computed
+// client-side because there is no server-side changes endpoint.
+const fsHosts = onHosts("cli", "daemon");
+const INDEX_FOLDER = ".drime-index"; // hidden Drime folder holding the backed-up index.json
+const INDEX_REMOTE_NAME = "index.json";
+
+const pathOf = (cfg: any, input: any): string => resolveIndexPath(cfg?.path ?? input?.index);
+const nowIso = () => new Date().toISOString();
+
+// index.build — full recursive crawl -> persist every entry locally.
+const indexBuild: Op = {
+  id: "indexBuild",
+  providers: [
+    {
+      name: "native:fs",
+      supports: fsHosts,
+      async run(ctx, payload, input, cfg) {
+        const path = pathOf(cfg, input);
+        ctx.log(`index.build[native:fs]: crawling drive -> ${path}${ctx.drime ? " (live)" : " (simulated)"}`);
+        const entries = await crawl(ctx.drime);
+        const at = nowIso();
+        const idx: IndexFile = { version: 1, builtAt: at, lastSync: at, entries };
+        await saveIndex(path, idx);
+        ctx.log(`index.build[native:fs]: indexed ${entries.length} entries`);
+        return { ...payload, index: path, count: entries.length, builtAt: at, entries };
+      },
+    },
+  ],
+};
+
+// index.find — INSTANT local lookup (name/path substring or simple glob). NO API call.
+const indexFind: Op = {
+  id: "indexFind",
+  providers: [
+    {
+      name: "native:fs",
+      supports: fsHosts,
+      async run(ctx, payload, input, cfg) {
+        const path = pathOf(cfg, input);
+        const query = String(cfg?.query ?? input?.query ?? "");
+        const idx = await loadIndex(path);
+        const entries = findEntries(idx, query);
+        ctx.log(`index.find[native:fs]: "${query}" -> ${entries.length}/${idx.entries.length} (local, no API)`);
+        return { ...payload, index: path, query, count: entries.length, entries };
+      },
+    },
+  ],
+};
+
+// index.sync — incremental: re-crawl, diff against lastSync, rewrite, record a new watermark.
+const indexSync: Op = {
+  id: "indexSync",
+  providers: [
+    {
+      name: "native:fs",
+      supports: fsHosts,
+      async run(ctx, payload, input, cfg) {
+        const path = pathOf(cfg, input);
+        const old = await loadIndex(path);
+        ctx.log(`index.sync[native:fs]: re-crawling (since ${old.lastSync ?? "never"})${ctx.drime ? " (live)" : " (simulated)"}`);
+        const next = await crawl(ctx.drime);
+        const delta = computeDelta(old, next, old.lastSync);
+        const at = nowIso();
+        const idx: IndexFile = { version: 1, builtAt: old.builtAt ?? at, lastSync: at, entries: next };
+        await saveIndex(path, idx);
+        const counts = { added: delta.added.length, modified: delta.modified.length, deleted: delta.deleted.length };
+        ctx.log(`index.sync[native:fs]: +${counts.added} ~${counts.modified} -${counts.deleted}, ${next.length} entries, lastSync=${at}`);
+        return { ...payload, index: path, count: next.length, lastSync: at, delta, counts, entries: next };
+      },
+    },
+  ],
+};
+
+// index.status — instant local read: entry count, lastSync time, current drift.
+const indexStatus: Op = {
+  id: "indexStatus",
+  providers: [
+    {
+      name: "native:fs",
+      supports: fsHosts,
+      async run(ctx, payload, input, cfg) {
+        const path = pathOf(cfg, input);
+        const idx = await loadIndex(path);
+        const driftMs = idx.lastSync ? Date.now() - Date.parse(idx.lastSync) : null;
+        const driftSeconds = driftMs == null ? null : Math.max(0, Math.round(driftMs / 1000));
+        const status = {
+          index: path,
+          exists: idx.builtAt != null || idx.entries.length > 0,
+          count: idx.entries.length,
+          builtAt: idx.builtAt,
+          lastSync: idx.lastSync,
+          driftSeconds,
+        };
+        ctx.log(`index.status[native:fs]: ${status.count} entries, lastSync=${idx.lastSync ?? "never"}, drift=${driftSeconds ?? "n/a"}s`);
+        return { ...payload, ...status, status };
+      },
+    },
+  ],
+};
+
+// index.backup — upload the local index JSON to the hidden .drime-index/ folder.
+const indexBackup: Op = {
+  id: "indexBackup",
+  providers: [
+    {
+      name: "native:fs",
+      supports: fsHosts,
+      async run(ctx, payload, input, cfg) {
+        const path = pathOf(cfg, input);
+        const idx = await loadIndex(path);
+        const bytes = indexBytes(idx);
+        if (ctx.drime) {
+          const folderId = await ctx.drime.ensureFolder(INDEX_FOLDER, { create: true });
+          ctx.log(`index.backup[native:fs]: uploadFile(${INDEX_REMOTE_NAME}, ${bytes.length} bytes) -> ${INDEX_FOLDER}/ (live)`);
+          const e = await ctx.drime.uploadFile(bytes, INDEX_REMOTE_NAME, { parentId: folderId, mime: "application/json" });
+          return { ...payload, backup: { entryId: e.id, folder: INDEX_FOLDER, bytes: bytes.length, simulated: false } };
+        }
+        ctx.log(`index.backup[native:fs]: would upload ${INDEX_REMOTE_NAME} (${bytes.length} bytes) -> ${INDEX_FOLDER}/ (simulated)`);
+        return { ...payload, backup: { folder: INDEX_FOLDER, bytes: bytes.length, simulated: true } };
+      },
+    },
+  ],
+};
+
+// index.restore — download .drime-index/index.json back to the local index path.
+const indexRestore: Op = {
+  id: "indexRestore",
+  providers: [
+    {
+      name: "native:fs",
+      supports: fsHosts,
+      async run(ctx, payload, input, cfg) {
+        const path = pathOf(cfg, input);
+        if (ctx.drime) {
+          const folderId = await ctx.drime.ensureFolder(INDEX_FOLDER, { create: false });
+          let found: { id: number | string } | undefined;
+          for await (const e of ctx.drime.list({ parentId: folderId })) {
+            if (e.name === INDEX_REMOTE_NAME) found = e;
+          }
+          if (!found) throw new Error(`index.restore: ${INDEX_FOLDER}/${INDEX_REMOTE_NAME} not found on Drime`);
+          ctx.log(`index.restore[native:fs]: downloadBytes(${found.id}) -> ${path} (live)`);
+          const bytes = await ctx.drime.downloadBytes(found.id);
+          await writeFile(path, bytes);
+          const idx = await loadIndex(path);
+          return { ...payload, index: path, count: idx.entries.length, restored: true, lastSync: idx.lastSync };
+        }
+        ctx.log(`index.restore[native:fs]: would download ${INDEX_FOLDER}/${INDEX_REMOTE_NAME} -> ${path} (simulated)`);
+        const idx = await loadIndex(path);
+        return { ...payload, index: path, count: idx.entries.length, restored: false, simulated: true };
+      },
+    },
+  ],
+};
+
+export const customOps: Record<string, Op> = Object.fromEntries(
+  [thumbnail, sharelink, render, indexBuild, indexFind, indexSync, indexStatus, indexBackup, indexRestore].map((o) => [o.id, o]),
+);
