@@ -1,11 +1,11 @@
 {
   "name": "drime-toolkit",
-  "version": "0.1.0",
-  "description": "An unofficial, config-driven community toolkit for Drime Cloud. One registry of features defined in YAML; every surface (CLI, MCP, UI, browser extension) is generated from it, so they always expose the same capabilities. Built strictly on Drime's official API.",
+  "version": "1.1.0",
+  "description": "An independent, config-driven toolkit for Drime Cloud: one YAML registry, every surface (CLI, MCP server, web UI, browser extension) generated from it. Uses Drime's published public API.",
   "type": "module",
   "license": "MIT",
   "engines": {
-    "node": ">=23.6"
+    "node": ">=20"
   },
   "files": [
     "LICENSE",

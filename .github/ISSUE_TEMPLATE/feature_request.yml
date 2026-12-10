@@ -1,0 +1,27 @@
+name: Feature request
+description: Suggest a new recipe, op, or surface improvement
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / workflow
+      description: What are you trying to do with Drime that's awkward today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: >
+        A recipe idea, op, or surface change. Note that features must use Drime's
+        published API (`spec/drime.openapi.yaml`).
+    validations:
+      required: true
+  - type: input
+    id: endpoint
+    attributes:
+      label: Relevant API endpoint(s)
+      description: If known, the documented Drime endpoint(s) this would use.
+    validations:
+      required: false

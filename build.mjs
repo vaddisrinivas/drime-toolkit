@@ -19,7 +19,7 @@ function walk(d) {
     const p = join(d, e);
     if (statSync(p).isDirectory()) { if (e !== "recipes") walk(p); continue; }
     if (!p.endsWith(".ts") || p.endsWith(".test.ts") || p.endsWith(".d.ts")) continue;
-    const out = rewrite(transformSync(readFileSync(p, "utf8"), { loader: "ts", format: "esm" }).code);
+    const out = rewrite(transformSync(readFileSync(p, "utf8"), { loader: "ts", format: "esm", target: "node20" }).code);
     const dp = join(DIST, relative(SRC, p).replace(/\.ts$/, ".js"));
     mkdirSync(dirname(dp), { recursive: true });
     writeFileSync(dp, out);
