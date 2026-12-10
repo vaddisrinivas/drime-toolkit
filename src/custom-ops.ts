@@ -94,7 +94,7 @@ const render: Op = {
         const kind = cfg?.kind ?? input?.kind ?? "auto";
         const bytes = (payload.bytes as Uint8Array) ?? new Uint8Array();
         const name = payload.name ?? String(input?.input ?? "file");
-        const view = buildView(bytes, name, String(payload.format ?? ""), kind);
+        const view = await buildView(bytes, name, String(payload.format ?? ""), kind);
         ctx.log(`render[pure]: ${view.kind} view for ${name} (${bytes.length} bytes)`);
         return { ...payload, view };
       },

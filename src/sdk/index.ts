@@ -1,9 +1,6 @@
 // Typed Drime Cloud client. Types are generated from spec/drime.openapi.yaml
 // (npm run sdk:gen); this file adds auth, retries, pagination; uploads.ts adds multipart/download/folders.
 // Runtime-neutral: works in Node, browsers, extensions and Workers.
-import createClient from "openapi-fetch";
-import type { paths } from "./schema.d.ts";
-
 export type { paths } from "./schema.d.ts";
 import * as up from "./uploads.ts";
 export * from "./uploads.ts";
@@ -76,9 +73,6 @@ export function createDrime(opts: DrimeOptions = {}) {
   const auth: Record<string, string> = opts.token ? { Authorization: `Bearer ${opts.token}` } : {};
   const doFetch = retryingFetch(opts.fetch ?? ((...a) => fetch(...a)), opts.retryBaseMs ?? 1000, opts.maxRetries ?? 5);
 
-  /** Typed client: drime.api.GET("/drive/file-entries", { params: { query } }). */
-  const api = createClient<paths>({ baseUrl: base, headers: { Accept: "application/json", ...auth }, fetch: doFetch });
-
   const url = (path: string, query?: Record<string, unknown>) => {
     const u = new URL(base + (path.startsWith("/") ? path : `/${path}`));
     for (const [k, v] of Object.entries(query ?? {})) {
@@ -137,7 +131,7 @@ export function createDrime(opts: DrimeOptions = {}) {
     return j?.fileEntry ?? j?.data ?? j;
   }
 
-  const core = { api, request, paginate, list, upload, url, base, workspaceId, fetch: doFetch, appOrigin: new URL(base).origin, authHeaders: auth };
+  const core = { request, paginate, list, upload, url, base, workspaceId, fetch: doFetch, appOrigin: new URL(base).origin, authHeaders: auth };
   return {
     ...core,
     /** Auto simple/multipart upload (multipart at >= 5 MiB). */
