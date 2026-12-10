@@ -345,3 +345,20 @@ the sheet. Like the other `media.*` ops it is `native:ffmpeg` on cli/daemon with
 drime media contact-sheet Photos/2026            # auto grid
 drime media contact-sheet Photos/2026 --columns 4
 ```
+
+## Empowerments: new ops composed into existing workflows
+
+These reuse the file-ops / tracking / notes ops across older recipes — no new endpoints.
+
+| Recipe | Change | Endpoint(s) added |
+| --- | --- | --- |
+| `files.share` | `--track` (default **on**) enables Send & Track on the shared entry; only fires when the entry resolved to a numeric id | `POST /track/setTracked` |
+| `files.bulk-share` | `--track` (default **on**) tracks every matched file as it is shared | `POST /track/setTracked` per match |
+| `backup.push` | `--verify` (default **on**) checks stored-content integrity right after upload | `POST /file-entries/{id}/verify-integrity` |
+| `mail.archive` | `--note` (opt-in) records a searchable Drime note for the archived email | `POST /notes/create` |
+| **`storage.find-dupes`** (new, read) | safe read-only preview of `dedupe-sweep`: walk + `dedupeScan`, report duplicate groups without trashing | `GET /drive/file-entries` |
+| **`files.audit`** (new, read) | integrity audit across a folder: walk, then `verify` each file's hash, accumulating a per-file report | `POST /file-entries/{id}/verify-integrity` per file |
+
+- The `verify` op now also appends each result to an `audited` accumulator (for `files.audit`) while keeping the single `integrity` field (for `files.verify`).
+- `sharelink` surfaces a scalar `trackId` (the resolved numeric entry id) so tracked-share only fires on a real id, never on a bare path.
+- Collision-safe copy/move was **not** added: the server's `/file-entries/duplicate` and `/move` endpoints already handle name collisions, and server-side conversion already ships as `files.convert`.

@@ -23,6 +23,10 @@ options:
     type: string
     default: Email-Archive
     desc: Root folder that holds the category subfolders
+  note:
+    type: boolean
+    default: false
+    desc: also create a searchable Drime note recording the archived email (POST /notes/create)
 steps:
   - op: mkdir
     with:
@@ -35,3 +39,9 @@ steps:
       id: "{{vars.stored.entryId}}"
       name: "{{vars.stored.name}}"
       to: "{{input.base}}/{{input.folder}}"
+  - when: "input.note == true"
+    do:
+      - op: notecreate
+        with:
+          title: "Archived: {{vars.stored.name}}"
+          body: "Filed {{vars.stored.name}} into {{input.base}}/{{input.folder}}"

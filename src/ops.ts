@@ -555,10 +555,13 @@ const verifyOp: Op = {
     if (ctx.drime && id != null && sha256) {
       ctx.log(`verify[api]: POST /file-entries/${id}/verify-integrity (live)`);
       const j: any = await ctx.drime.request("POST", `/file-entries/${id}/verify-integrity`, { body: { sha256 } });
-      return { ...payload, integrity: { id, verified: !!j?.verified, serverHash: j?.serverHash ?? null, reason: j?.reason ?? null } };
+      const integrity = { id, verified: !!j?.verified, serverHash: j?.serverHash ?? null, reason: j?.reason ?? null };
+      // `integrity` is the single last result (files.verify); `audited` accumulates across a foreach (files.audit).
+      return { ...accum(payload, "audited", integrity), integrity };
     }
     ctx.log(`verify[api]: POST /file-entries/${id}/verify-integrity (simulated)`);
-    return { ...payload, integrity: { id, verified: true, serverHash: sha256 ?? null, simulated: true } };
+    const integrity = { id, verified: true, serverHash: sha256 ?? null, simulated: true };
+    return { ...accum(payload, "audited", integrity), integrity };
   } }],
 };
 

@@ -900,3 +900,62 @@ test("effects gate blocks when confirm denies (write only)", async () => {
   const ok = await run(list, { folder: "/" }, { host: "cli", confirm: () => false });
   assert.equal(ok.ok, true);
 });
+
+// ---- empowerments: tracked shares, verified push, integrity audit, dedupe preview, mail note ----
+test("files.share --track: creates the link, then enables Send & Track on the resolved id", async () => {
+  const r = await run(byId("files.share")!, { entry: "487159699" }, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.trackset, "api");
+  const tracked = r.result.tracked as any[];
+  assert.ok(Array.isArray(tracked) && tracked[0].tracked === true, "track.on fired");
+  assert.equal(tracked[0].id, 487159699);
+});
+
+test("files.share --track=false: shares without tracking", async () => {
+  const r = await run(byId("files.share")!, { entry: "487159699", track: false }, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.trackset, undefined, "no trackset when --track false");
+});
+
+test("files.share --track: skips tracking for a non-numeric path (no trackId resolved)", async () => {
+  const r = await run(byId("files.share")!, { entry: "Reports/q4.pdf" }, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.result.tracked, undefined, "trackId absent for a path, so trackset never runs");
+});
+
+test("files.bulk-share --track: shares AND tracks every match", async () => {
+  const r = await run(byId("files.bulk-share")!, { query: "report" }, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.trackset, "api");
+  assert.ok((r.result.tracked as any[]).length >= 2, "every match tracked");
+});
+
+test("backup.push --verify: uploads then verifies stored-content integrity", async () => {
+  const r = await run(byId("backup.push")!, { input: "sample" }, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.verify, "api");
+  assert.equal((r.result.integrity as any).verified, true);
+});
+
+test("files.audit: verifies every walked file and accumulates a per-file report", async () => {
+  const r = await run(byId("files.audit")!, {}, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  const audited = r.result.audited as any[];
+  assert.ok(audited.length >= 2, "one row per file that carries a hash");
+  assert.ok(audited.every((a) => a.verified === true), "all verified in simulation");
+});
+
+test("storage.find-dupes: reports duplicate groups WITHOUT trashing (read-only)", async () => {
+  const r = await run(byId("storage.find-dupes")!, {}, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal((r.result.duplicateGroups as any[]).length, 1);
+  assert.equal((r.result.extras as any[]).length, 1);
+  assert.equal(r.providersUsed.trash, undefined, "never trashes");
+});
+
+test("mail.archive --note: files the eml then records a searchable note", async () => {
+  const r = await run(byId("mail.archive")!, { input: "sample", note: true }, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.notecreate, "api");
+  assert.ok(String((r.result.entry as any).title).startsWith("Archived:"), "note titled from the archived file");
+});
