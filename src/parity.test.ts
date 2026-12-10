@@ -341,6 +341,61 @@ test("workspace.broadcast-share: mints a public link for the folder", async () =
   assert.ok(String(shares[0].url).includes("/drive/s/"), "surfaces a public share url");
 });
 
+// ---- vault: structural / metadata recipes (no plaintext, no passphrase) ----
+test("vault.status: GET /vault returns metadata (salt/iv/check), never decrypts", async () => {
+  const r = await run(byId("vault.status")!, {}, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.vaultStatus, "api");
+  const vault = r.result.vault as any;
+  assert.equal(vault.id, 993);
+  assert.ok(vault.salt && vault.iv && vault.check, "exposes salt/iv/check for client-side key derivation");
+  assert.equal(r.result.onboarded, true);
+});
+
+test("vault.create: POST /vault/create, write-gated, returns the vault", async () => {
+  const f = byId("vault.create")!;
+  const denied = await run(f, {}, { host: "cli", confirm: () => false });
+  assert.equal(denied.ok, false);
+  assert.match(denied.error!, /confirm/);
+  const r = await run(f, {}, { host: "extension", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.vaultCreate, "api");
+  assert.equal((r.result.vault as any).id, 993);
+});
+
+test("vault.ls: lists ciphertext references with encrypted flag (simulated)", async () => {
+  const r = await run(byId("vault.ls")!, {}, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.vaultLs, "api");
+  const entries = r.result.entries as any[];
+  assert.equal(entries.length, 2);
+  assert.ok(entries.every((e) => "encrypted" in e && "iv" in e && "hash" in e), "each row carries encrypted/iv/hash");
+  assert.equal(entries[0].encrypted, true);
+});
+
+test("vault.mv: POST /vault/file-entries/move accumulates moved refs", async () => {
+  const r = await run(byId("vault.mv")!, { ids: "111346,111348", to: 111347 }, { host: "extension", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.vaultMove, "api");
+  const moved = (r.result.moved as any[])[0];
+  assert.deepEqual(moved.entryIds, [111346, 111348]);
+  assert.equal(moved.to, 111347);
+});
+
+test("vault.rm: destructive, confirm-gated, defaults to soft-delete", async () => {
+  const f = byId("vault.rm")!;
+  const denied = await run(f, { ids: "111344" }, { host: "cli", confirm: () => false });
+  assert.equal(denied.ok, false);
+  assert.match(denied.error!, /confirm/);
+  const soft = await run(f, { ids: "111344" }, { host: "cli", confirm: () => true });
+  assert.equal(soft.ok, true, soft.error);
+  assert.equal(soft.providersUsed.vaultDelete, "api");
+  assert.deepEqual((soft.result.deleted as any[])[0].entryIds, [111344]);
+  assert.equal((soft.result.deleted as any[])[0].deleteForever, false, "defaults to the least-destructive option");
+  const hard = await run(f, { ids: "111344,111345", forever: true }, { host: "cli", confirm: () => true });
+  assert.equal((hard.result.deleted as any[])[0].deleteForever, true);
+});
+
 const EML = [
   "From: Alice <alice@example.com>",
   "To: Bob <bob@example.com>",

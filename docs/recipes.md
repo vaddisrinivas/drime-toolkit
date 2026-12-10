@@ -261,3 +261,38 @@ Drime share links can record who viewed or downloaded a file ("Send & Track"). T
   pulls its event log; each `trackstats` pass appends a `{id, name, views, downloads}` row
   to the `files` accumulator (the same loop-threading `files.bulk-share` uses for links),
   so the result is a ready-to-render engagement table.
+
+## Worked family: `vault.*`
+
+The `vault.*` group operates on Drime **Vault** — a **client-side encrypted** store. The
+encryption key is derived from the user's **Vault Pass (password)**, not the API token, so
+a plain token can see **structure and ciphertext references but never plaintext**. Every
+recipe here is spec-backed and touches metadata/ciphertext only — none decrypts or encrypts:
+
+| Recipe | Effects | Endpoint |
+|--------|---------|----------|
+| `vault.status` | read | `GET /vault` (id, salt, iv, check, onboarded) |
+| `vault.create` | write | `POST /vault/create` |
+| `vault.ls [--folder <id>] [--backup] [--limit <n>]` | read | `GET /vault/file-entries` |
+| `vault.mv <ids> <to>` | write | `POST /vault/file-entries/move` |
+| `vault.rm <ids> [--forever]` | destructive | `POST /vault/delete-entries` |
+
+`vault.status` returns `salt`/`iv`/`check` so a client *could* derive the key — the recipe
+itself never does. `vault.ls` returns entry ids, names, sizes, `is_encrypted`, `iv` and
+`hash` as the API returns them (names may themselves be client-encrypted). `vault.rm`
+defaults to the least-destructive `deleteForever=false`; pass `--forever` to purge.
+
+`vault.create` POSTs the documented endpoint. The spec HAR did **not** capture its exact
+payload; the public docs show `{"password": "..."}`, but whether the vault's `salt`/`check`
+are derived client-side or server-side is **not resolved by the docs** — so this recipe
+sends no passphrase and leaves key setup to the spike below.
+
+### Pending: end-to-end `vault.put` / `vault.get` (encrypt/decrypt)
+
+Local encrypt-upload (`vault.put`) and download-decrypt (`vault.get`) are **not shipped**.
+Per the NO-STUBS rule, a put/get recipe that cannot actually round-trip would be a stub, so
+it is left out. The investigation is written up in
+[`docs/vault-e2e-spike.md`](vault-e2e-spike.md): in short, Drime Vault uses **scrypt →
+XSalsa20-Poly1305** for file contents and **AES-EME** for names — neither is a WebCrypto
+primitive — and the scrypt parameters and `check`-validation algorithm are unpublished, so
+a verified WebCrypto round-trip is not currently possible.

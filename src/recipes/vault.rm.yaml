@@ -1,0 +1,18 @@
+# maturity: live — spec-backed (POST /vault/delete-entries)
+# Destructive: removes vault entries. Defaults to the least-destructive option
+# (deleteForever=false); pass --forever to permanently delete. Gated by the confirm hook.
+id: vault.rm
+summary: Delete vault entries by id (ciphertext references; --forever to purge permanently)
+examples:
+  - drime vault rm 111344
+  - drime vault rm --ids 111344,111345 --forever
+effects: destructive
+needs: [api]
+providers: [api]
+args:
+  ids: { type: array, items: { type: number }, desc: Vault entry ids to delete }
+options:
+  forever: { type: boolean, default: false, desc: Permanently delete instead of soft-delete }
+steps:
+  - op: vaultDelete
+    with: { ids: "{{input.ids}}", forever: "{{input.forever}}" }
