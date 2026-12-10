@@ -235,9 +235,11 @@ folder layout; `mail.index` reuses the `.eml` viewer; `mail.export` is the round
 
 ## Features
 
-**74 features, every one implemented** and exposed on all four surfaces — accounts,
-workspace admin, files, storage cleanup, media conversion, backup, sharing, viewers,
-email archiving, and a local file index. No stubs: a test (`catalog: public ships NO stubs`) fails the build if
+**105 features, every one implemented** and exposed on all four surfaces — accounts,
+workspace admin, files, file operations (unzip/convert/verify/metadata/paths), storage
+cleanup, media conversion, contact sheets, backup, sharing, viewers, notes & notifications,
+Send & Track engagement, vault (structural), email archiving, a local file index, and
+one-way folder sync. No stubs: a test (`catalog: public ships NO stubs`) fails the build if
 a recipe isn't actually implemented, and a runtime-parity test fails if any op can't
 resolve on `cli`, `daemon`, `browser` or `extension` (the local-index ops are the one
 exception — see below). Browse them with `npm run cli`.
