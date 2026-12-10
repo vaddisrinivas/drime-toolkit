@@ -141,3 +141,52 @@ op code — one pipeline each, folder-based (the official API has no mail tags):
   subject/from/date/attachments card.
 - **`mail.export`** (`fetch` → `set`) pulls a stored `.eml` back out by id — the raw bytes,
   no parsing. The round-trip counterpart to `mail.archive`.
+
+## Worked family: `sync.folder` + `media.contact-sheet`
+
+Two **composite** recipes built on capabilities already in the toolkit — the stateful
+local index (`index.*`) and local ffmpeg (`media.*`) — showing that a new feature is
+usually one custom op plus a few lines of YAML, not new plumbing.
+
+### `sync.folder <local> <remote> [--dry-run]`
+
+One-way **upload** sync of a local directory up to Drive, over the same local index the
+`index.*` recipes keep (`src/index-store.ts`). The `syncFolder` custom op:
+
+1. `walkLocalDir(local)` lists every file under the directory (relative paths, size,
+   mtime floored to ms so the watermark round-trips exactly).
+2. `planFolderSync(...)` — a **pure** function — diffs each file against the matching
+   index entry (the mirror of what is already on Drive): **added** (no entry),
+   **updated** (size differs or local mtime is past the entry's `updated_at`), or
+   **skipped** (unchanged).
+3. For added/updated it `ensureFolder`s the destination and `uploadFile`s the bytes
+   (official API), then refreshes that index entry so the next run skips it.
+4. `--dry-run` reports the same `{ added, updated, skipped }` counts but uploads nothing
+   and leaves the index untouched.
+
+It is **cli/daemon-only** (`native:fs`, filesystem access), exactly like the `index.*`
+ops; on browser/extension it legitimately has no provider (the parity test treats such
+local-only features as all-or-nothing off cli/daemon). Deltas are computed client-side
+because there is no server-side changes endpoint. Example:
+
+```sh
+drime index build                       # mirror the drive once
+drime sync folder ./photos Backups/photos --dry-run   # preview
+drime sync folder ./photos Backups/photos             # upload new/changed only
+```
+
+### `media.contact-sheet <folder> [--columns N]`
+
+For every image/video in a Drive folder, make a thumbnail and stitch them into **one**
+contact-sheet PNG. The `contactSheet` custom op lists the folder (official paginated
+`GET /drive/file-entries`), filters to image/video, downloads each, extracts a frame
+with local **ffmpeg** (the same first-frame extraction `media.thumbnail` uses), scales
+and pads them to a uniform cell, then tiles them with ffmpeg's `tile` filter into a
+`ceil(sqrt(N))`-wide grid (override with `--columns`). The recipe's `upload` step stores
+the sheet. Like the other `media.*` ops it is `native:ffmpeg` on cli/daemon with
+`wasm:ffmpeg` / `bridge` **no-op** fallbacks, so the recipe still resolves on every host.
+
+```sh
+drime media contact-sheet Photos/2026            # auto grid
+drime media contact-sheet Photos/2026 --columns 4
+```

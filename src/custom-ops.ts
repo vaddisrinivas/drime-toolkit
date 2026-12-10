@@ -14,8 +14,11 @@ import {
   findEntries,
   indexBytes,
   loadIndex,
+  planFolderSync,
   resolveIndexPath,
   saveIndex,
+  walkLocalDir,
+  type IndexEntry,
   type IndexFile,
 } from "./index-store.ts";
 
@@ -271,6 +274,161 @@ const indexRestore: Op = {
   ],
 };
 
+// sync.folder — one-way local -> Drive sync over the stateful local index.
+// Walks a local directory, diffs each file against the index (size + mtime vs the
+// entry's updated_at), uploads new/changed files (ensureFolder + uploadFile) and
+// refreshes those index entries so the next run skips them. `--dry-run` reports the
+// plan and persists nothing. Local fs, so cli/daemon-only, mirroring the index.* ops.
+const syncFolder: Op = {
+  id: "syncFolder",
+  providers: [
+    {
+      name: "native:fs",
+      supports: fsHosts,
+      async run(ctx, payload, input, cfg) {
+        const localDir = String(cfg?.local ?? input?.local ?? input?.localDir ?? "").trim();
+        const remoteFolder = String(cfg?.remote ?? input?.remote ?? input?.remoteFolder ?? "").replace(/^\/+|\/+$/g, "");
+        const dryRun = !!(cfg?.["dry-run"] ?? cfg?.dryRun ?? input?.["dry-run"] ?? input?.dryRun);
+        const path = pathOf(cfg, input);
+        if (!localDir) throw new Error("sync.folder: a local directory is required");
+
+        const idx = await loadIndex(path);
+        const local = await walkLocalDir(localDir);
+        const plan = planFolderSync(local, idx, remoteFolder);
+        ctx.log(`sync.folder[native:fs]: ${local.length} local files vs index ${path}${ctx.drime ? " (live)" : " (simulated)"}${dryRun ? " [dry-run]" : ""}`);
+
+        const byPath = new Map(idx.entries.map((e) => [e.path, e] as const));
+        const added: string[] = [];
+        const updated: string[] = [];
+        const skipped: string[] = [];
+        for (const item of plan) {
+          if (item.action === "skipped") { skipped.push(item.remotePath); continue; }
+          (item.action === "added" ? added : updated).push(item.remotePath);
+          if (dryRun) continue;
+          const bytes = await readFile(item.absPath);
+          const slash = item.remotePath.lastIndexOf("/");
+          const dir = slash >= 0 ? item.remotePath.slice(0, slash) : "";
+          const name = slash >= 0 ? item.remotePath.slice(slash + 1) : item.remotePath;
+          let id: number | string = item.entry?.id ?? `local:${item.remotePath}`;
+          if (ctx.drime) {
+            const parentId = dir ? await ctx.drime.ensureFolder(dir, { create: true }) : undefined;
+            ctx.log(`sync.folder[native:fs]: uploadFile(${name}, ${bytes.length} bytes) -> ${dir || "/"} (live)`);
+            const e = await ctx.drime.uploadFile(bytes, name, { parentId });
+            id = e.id;
+          } else {
+            ctx.log(`sync.folder[native:fs]: would upload ${item.remotePath} (${bytes.length} bytes) (simulated)`);
+          }
+          const entry: IndexEntry = {
+            id, name, path: item.remotePath, parent_id: null,
+            size: item.size, updated_at: new Date(item.mtimeMs).toISOString(), type: name.split(".").pop() ?? "file",
+          };
+          byPath.set(item.remotePath, entry);
+        }
+        if (!dryRun) await saveIndex(path, { ...idx, entries: [...byPath.values()] });
+        const counts = { added: added.length, updated: updated.length, skipped: skipped.length };
+        ctx.log(`sync.folder[native:fs]: +${counts.added} ~${counts.updated} =${counts.skipped}${dryRun ? " (dry-run, nothing persisted)" : ""}`);
+        return { ...payload, localDir, remoteFolder, dryRun, index: path, counts, added, updated, skipped };
+      },
+    },
+  ],
+};
+
+// media.contact-sheet — thumbnail every image/video in a Drive folder (local ffmpeg,
+// the same first-frame extraction the `thumbnail` op uses) and stitch them into ONE
+// contact-sheet PNG via ffmpeg `tile`. native:ffmpeg (cli/daemon) does the real work;
+// wasm/bridge are no-ops exactly like the other media ops. The sheet is returned as
+// payload.bytes for the recipe's `upload` step to store.
+const CS_W = 160;
+const CS_H = 120;
+const MEDIA_EXT = new Set(["jpg", "jpeg", "png", "gif", "webp", "bmp", "tif", "tiff", "heic", "mp4", "mov", "mkv", "webm", "avi", "m4v", "mpg", "mpeg"]);
+const isMediaEntry = (e: any): boolean => {
+  const t = String(e?.type ?? "").toLowerCase();
+  if (t === "image" || t === "video") return true;
+  const ext = String(e?.name ?? "").split(".").pop()?.toLowerCase() ?? "";
+  return MEDIA_EXT.has(ext);
+};
+const SIM_MEDIA = [
+  { id: 101, name: "beach.jpg", type: "image" },
+  { id: 102, name: "sunset.png", type: "image" },
+  { id: 103, name: "clip.mp4", type: "video" },
+  { id: 104, name: "notes.pdf", type: "pdf" }, // excluded: not image/video
+  { id: 105, name: "portrait.jpeg", type: "image" },
+];
+
+const contactSheet: Op = {
+  id: "contactSheet",
+  providers: [
+    {
+      name: "native:ffmpeg",
+      supports: onHosts("cli", "daemon"),
+      async run(ctx, payload, input, cfg) {
+        const folder = String(cfg?.folder ?? input?.folder ?? input?.input ?? "").trim();
+        const columnsOpt = Number(cfg?.columns ?? input?.columns ?? 0) || 0;
+
+        let entries: any[];
+        if (ctx.drime) {
+          ctx.log(`media.contact-sheet[native:ffmpeg]: GET /drive/file-entries under ${folder || "/"} (live)`);
+          const parentId = folder ? await ctx.drime.ensureFolder(folder, { create: false }) : undefined;
+          entries = [];
+          for await (const e of ctx.drime.list({ parentId })) if (isMediaEntry(e)) entries.push(e);
+        } else {
+          ctx.log(`media.contact-sheet[native:ffmpeg]: list ${folder || "/"} (simulated)`);
+          entries = SIM_MEDIA.filter(isMediaEntry);
+        }
+
+        if (!entries.length) {
+          ctx.log("media.contact-sheet[native:ffmpeg]: no image/video entries found");
+          return { ...payload, folder, count: 0, columns: 0, rows: 0, name: "contact-sheet.png", format: "png" };
+        }
+
+        const dir = await mkdtemp(join(tmpdir(), "drime-cs-"));
+        const scalePad = `scale=${CS_W}:${CS_H}:force_original_aspect_ratio=decrease,pad=${CS_W}:${CS_H}:(ow-iw)/2:(oh-ih)/2`;
+        let n = 0;
+        for (const e of entries) {
+          const tag = String(n).padStart(3, "0");
+          const thumb = join(dir, `thumb-${tag}.png`);
+          let src: string;
+          if (ctx.drime) {
+            src = join(dir, `raw-${tag}`);
+            await writeFile(src, await ctx.drime.downloadBytes(e.id));
+          } else {
+            // synthesize a distinct test frame so the stitch path runs for real offline
+            src = join(dir, `raw-${tag}.png`);
+            await exec("ffmpeg", ["-y", "-f", "lavfi", "-i", `testsrc=duration=1:size=${CS_W}x${CS_H}:rate=1`, "-frames:v", "1", src]);
+          }
+          ctx.log(`media.contact-sheet[native:ffmpeg]: thumbnail ${e.name} -> png`);
+          await exec("ffmpeg", ["-y", "-i", src, "-frames:v", "1", "-vf", scalePad, thumb]);
+          n++;
+        }
+
+        const cols = columnsOpt > 0 ? columnsOpt : Math.ceil(Math.sqrt(n));
+        const rows = Math.ceil(n / cols);
+        const out = join(dir, "contact-sheet.png");
+        ctx.log(`media.contact-sheet[native:ffmpeg]: tiling ${n} thumbnails into a ${cols}x${rows} sheet`);
+        await exec("ffmpeg", ["-y", "-framerate", "1", "-start_number", "0", "-i", join(dir, "thumb-%03d.png"), "-frames:v", "1", "-vf", `tile=${cols}x${rows}`, out]);
+        return { ...payload, folder, count: n, columns: cols, rows, bytes: await readFile(out), name: "contact-sheet.png", format: "png" };
+      },
+    },
+    {
+      name: "wasm:ffmpeg",
+      supports: onHosts("browser", "extension"),
+      async run(ctx, payload, input, cfg) {
+        const folder = String(cfg?.folder ?? input?.folder ?? input?.input ?? "").trim();
+        ctx.log("media.contact-sheet[wasm:ffmpeg]: would thumbnail + tile the folder in-page -> png");
+        return { ...payload, folder, name: "contact-sheet.png", format: "png" };
+      },
+    },
+    {
+      name: "bridge",
+      supports: (_h, ctx) => !!ctx.bridge,
+      async run(ctx, payload) {
+        ctx.log(`media.contact-sheet[bridge]: POST ${ctx.bridge}/op/contactSheet (fallback)`);
+        return { ...payload, format: "png" };
+      },
+    },
+  ],
+};
+
 export const customOps: Record<string, Op> = Object.fromEntries(
-  [thumbnail, sharelink, render, indexBuild, indexFind, indexSync, indexStatus, indexBackup, indexRestore].map((o) => [o.id, o]),
+  [thumbnail, sharelink, render, indexBuild, indexFind, indexSync, indexStatus, indexBackup, indexRestore, syncFolder, contactSheet].map((o) => [o.id, o]),
 );
