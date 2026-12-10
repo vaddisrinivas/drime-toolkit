@@ -1,0 +1,31 @@
+# maturity: live — walk the drive, group files by content hash, trash the extra copies.
+# Grouping is client-side (the hash/check endpoint probes one hash at a time); the first
+# copy of each duplicate group is kept, the rest go to trash via the existing trash op.
+id: storage.dedupe-sweep
+summary: Find duplicate files by content hash and trash the extra copies
+examples:
+  - drime storage dedupe-sweep
+  - drime storage dedupe-sweep --folder Photos --notify ntfy:me
+effects: destructive
+needs: [api]
+args:
+  folder:
+    type: string
+    default: "/"
+    desc: where to scan
+options:
+  notify:
+    type: string
+    optional: true
+    desc: notify target (ntfy/Slack/webhook)
+steps:
+  - { op: walk, with: { folder: "{{input.folder}}" }, as: listing }
+  - { custom: dedupeScan }
+  - foreach: payload.extras
+    as: dup
+    do:
+      - { op: trash, with: { id: "{{item.id}}", name: "{{item.name}}" } }
+  - when: input.notify
+    do:
+      - op: notify
+        with: { targets: "{{input.notify}}", msg: "dedupe-sweep trashed {{payload.extras.length}} extra copies under {{input.folder}}" }

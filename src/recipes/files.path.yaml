@@ -1,0 +1,11 @@
+# maturity: live — resolve a folder hash to its breadcrumb path (GET /folders/{hash}/path).
+id: files.path
+summary: Resolve a folder's breadcrumb path from its hash
+examples:
+  - drime files path 7Hk2pQ
+effects: read
+needs: [api]
+args:
+  hash: { type: string, desc: Folder hash }
+steps:
+  - { op: folderpath, with: { hash: "{{input.hash}}" } }

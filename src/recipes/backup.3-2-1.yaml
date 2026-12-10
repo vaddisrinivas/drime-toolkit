@@ -1,0 +1,20 @@
+# maturity: live — a 3-2-1 style backup: push a copy, prove it, keep a second copy.
+# fetch the bytes -> upload (first copy + its hash) -> verify-integrity against that
+# hash -> duplicate the stored entry into a second folder (the second copy). The
+# integrity result is reported alongside the copy.
+id: backup.3-2-1
+summary: 3-2-1 backup — upload a file, verify its integrity, then copy it to a second folder
+examples:
+  - drime backup 3-2-1 ./report.pdf
+  - drime backup 3-2-1 ./report.pdf --second Backups/2026
+effects: write
+needs: [api]
+args:
+  input: { type: string, desc: Local file path (or 'sample') to back up }
+options:
+  second: { type: string, default: Backups, desc: Second folder to duplicate the copy into }
+steps:
+  - fetch
+  - { op: upload, as: stored }
+  - { op: verify, with: { id: "{{vars.stored.entryId}}", sha256: "{{vars.stored.hash}}" } }
+  - { op: copy, with: { id: "{{vars.stored.entryId}}", name: "{{vars.stored.name}}", to: "{{input.second}}" } }

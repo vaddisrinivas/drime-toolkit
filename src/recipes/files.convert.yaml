@@ -1,0 +1,16 @@
+# maturity: live — server-side format conversion (POST /entry/convert).
+# Complements the local-ffmpeg media.* recipes: no local tooling, the cloud converts.
+id: files.convert
+summary: Convert a stored file to another format server-side
+examples:
+  - drime files convert 488163222 --to png
+  - drime files convert 488163222 --to pdf
+effects: write
+needs: [api]
+args:
+  id: { type: number, desc: Entry id of the file to convert }
+options:
+  to: { type: string, desc: Output format (e.g. png, pdf, mp4) }
+  name: { type: string, optional: true, desc: Source filename hint sent to the converter }
+steps:
+  - { op: convert, with: { id: "{{input.id}}", to: "{{input.to}}", name: "{{input.name}}" } }

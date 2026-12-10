@@ -520,6 +520,115 @@ test("resolveIndexPath: flag > DRIME_INDEX env > default", () => {
   assert.match(resolveIndexPath(undefined, {}), /\.drime\/index\.json$/);
 });
 
+// ---- file-operation recipes over newly-exploited documented endpoints ----
+test("files.unzip: POST /file-entries/{id}/extract (write, gated, simulated)", async () => {
+  const f = byId("files.unzip")!;
+  const denied = await run(f, { id: 486487814, to: "Unpacked" }, { host: "cli", confirm: () => false });
+  assert.equal(denied.ok, false);
+  assert.match(denied.error!, /confirm/);
+  const r = await run(f, { id: 486487814, to: "Unpacked" }, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.extract, "api");
+  assert.equal((r.result.extracted as any).status, "success");
+  assert.equal((r.result.extracted as any).id, 486487814);
+});
+
+test("files.convert: POST /entry/convert (write, simulated)", async () => {
+  const f = byId("files.convert")!;
+  const r = await run(f, { id: 488163222, to: "png" }, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.convert, "api");
+  assert.equal((r.result.converted as any).to, "png");
+  assert.equal((r.result.converted as any).simulated, true);
+});
+
+test("files.verify: POST /file-entries/{id}/verify-integrity (read)", async () => {
+  const f = byId("files.verify")!;
+  const sha = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08";
+  const r = await run(f, { id: 488163222, sha256: sha }, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.verify, "api");
+  assert.equal((r.result.integrity as any).verified, true);
+  assert.equal((r.result.integrity as any).serverHash, sha);
+});
+
+test("files.metadata: POST /file-entries/{id}/metadata sets provided keys (write)", async () => {
+  const f = byId("files.metadata")!;
+  const r = await run(f, { id: 488163222, "last-modified": 1712345678000 }, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.metadata, "api");
+  assert.equal((r.result.metadata as any).updated, true);
+  assert.deepEqual((r.result.metadata as any).keys, ["lastModified"]);
+});
+
+test("files.dedupe-check: node crypto hashes a local file, then checks existence (local-only)", async () => {
+  const f = byId("files.dedupe-check")!;
+  const p = join(tmpdir(), "dedupe-" + Date.now() + ".bin");
+  writeFileSync(p, "hello dedupe");
+  const r = await run(f, { path: p }, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.dedupeCheck, "native:fs");
+  assert.match(String(r.result.fileHash), /^[0-9a-f]{64}$/);
+  assert.equal(r.result.exists, false);
+  // local-only: no provider on the extension host
+  const ctx: OpCtx = { host: "extension", log() {}, vars: {}, providersUsed: {} };
+  assert.equal(resolveProvider("dedupeCheck", "extension", ctx), undefined);
+});
+
+test("files.path: GET /folders/{hash}/path returns a breadcrumb (read)", async () => {
+  const f = byId("files.path")!;
+  const r = await run(f, { hash: "7Hk2pQ" }, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.folderpath, "api");
+  assert.ok((r.result.breadcrumb as any[]).length >= 1);
+  assert.equal(r.result.pathString, "folder");
+});
+
+test("files.count: GET /folders/{id}/count returns a count (read)", async () => {
+  const f = byId("files.count")!;
+  const r = await run(f, { folder: "Documents" }, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.foldercount, "api");
+  assert.equal(r.result.count, 16);
+});
+
+test("files.rename-safe: POST /entry/getAvailableName suggests a collision-free name (read)", async () => {
+  const f = byId("files.rename-safe")!;
+  const r = await run(f, { folder: "Documents", name: "report.pdf" }, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.availname, "api");
+  assert.equal(r.result.requested, "report.pdf");
+  assert.equal(r.result.available, "report (1).pdf");
+});
+
+test("storage.dedupe-sweep: groups by hash, trashes the extra copy (destructive, gated)", async () => {
+  const f = byId("storage.dedupe-sweep")!;
+  const denied = await run(f, { folder: "/" }, { host: "cli", confirm: () => false });
+  assert.equal(denied.ok, false);
+  assert.match(denied.error!, /confirm/);
+  const r = await run(f, { folder: "/" }, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.walk, "api");
+  assert.equal(r.providersUsed.dedupeScan, "pure");
+  // ids 11 & 13 share hash "sha-dup-a" -> one duplicate group, one extra copy trashed
+  assert.equal((r.result.duplicateGroups as any[]).length, 1);
+  assert.equal((r.result.extras as any[]).length, 1);
+  assert.equal((r.result.trashed as any[]).length, 1);
+  assert.equal((r.result.trashed as any[])[0].id, 13);
+});
+
+test("backup.3-2-1: upload -> verify-integrity -> copy into a second folder (write)", async () => {
+  const f = byId("backup.3-2-1")!;
+  const r = await run(f, { input: "x", second: "Backups/2026" }, { host: "browser", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.upload, "api");
+  assert.equal(r.providersUsed.verify, "api");
+  assert.equal(r.providersUsed.copy, "api");
+  assert.equal((r.result.integrity as any).verified, true);
+  assert.equal((r.result.copied as any[]).length, 1);
+  assert.equal((r.result.copied as any[])[0].to, "Backups/2026");
+});
+
 test("effects gate blocks when confirm denies (write only)", async () => {
   const f = byId("media.convert")!;
   const denied = await run(f, { input: "sample" }, { host: "cli", confirm: () => false });
