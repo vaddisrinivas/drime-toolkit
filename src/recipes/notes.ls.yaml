@@ -1,0 +1,10 @@
+# maturity: live — net-new workflow over a spec-backed op (GET /notes)
+id: notes.ls
+summary: List all Drime notes
+examples:
+  - drime notes ls
+effects: read
+needs: [api]
+steps:
+  - { op: noteslist, as: listing }
+  - { op: set, with: { entries: "{{vars.listing.entries}}" } }

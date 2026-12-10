@@ -1,0 +1,13 @@
+# maturity: live — net-new workflow over a spec-backed op (GET /notifications)
+id: notify.inbox
+summary: List recent in-app notifications
+examples:
+  - drime notify inbox
+  - drime notify inbox --limit 25
+effects: read
+needs: [api]
+options:
+  limit: { type: number, default: 10, min: 1, max: 100, desc: Max notifications }
+steps:
+  - { op: notifications, as: n }
+  - { op: set, with: { entries: "{{vars.n.entries}}", total: "{{vars.n.total}}" } }

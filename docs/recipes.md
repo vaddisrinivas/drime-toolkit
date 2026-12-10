@@ -51,7 +51,8 @@ truthiness and `!path`. That is the whole branching grammar — no arbitrary cod
 
 Shared verbs (`src/ops.ts`): `fetch`, `upload`, `list`, `walk`, `search`, `me`, `usage`,
 `mkdir`, `move`, `copy`, `star`, `restore`, `tag`, `trash`, `unshare`, `set`, `notify`,
-`workspaces`, `wscreate`, `wsinfo`, `wsrename`, `wsdelete`, `wsroles`.
+`workspaces`, `wscreate`, `wsinfo`, `wsrename`, `wsdelete`, `wsroles`,
+`noteslist`, `noteget`, `notecreate`, `notesdigest`, `notifications`.
 Custom ops (`src/custom-ops.ts`): `thumbnail`, `sharelink`, `render`, and the local
 file-index ops `indexBuild`, `indexFind`, `indexSync`, `indexStatus`, `indexBackup`,
 `indexRestore`.
@@ -141,3 +142,23 @@ op code — one pipeline each, folder-based (the official API has no mail tags):
   subject/from/date/attachments card.
 - **`mail.export`** (`fetch` → `set`) pulls a stored `.eml` back out by id — the raw bytes,
   no parsing. The round-trip counterpart to `mail.archive`.
+
+## Notes & notifications: `notes.*`, `notify.*`
+
+Spec-backed verbs over Drime's documented notes and notification endpoints.
+
+| Recipe | Effect | Endpoint |
+| --- | --- | --- |
+| `notes.ls` | read | `GET /notes` (list all notes) |
+| `notes.get <id>` | read | `GET /getNote/{id}` (one note) |
+| `notes.new --title T [--body B]` | write | `POST /notes/create` |
+| `notes.digest` | read | pure composer over `GET /notes` |
+| `notify.inbox [--limit N]` | read | `GET /notifications` (paginated; reads `pagination.data`) |
+
+- **`notes.digest`** (`notesdigest` → `set`) is a pure op: it reads every note once and
+  folds `title` + `body` into a single markdown document, returned as both `markdown`
+  (string) and a `{ kind: markdown }` `view` ViewModel (see `src/viewers.ts`). No extra
+  API call beyond the one list.
+- **`notify.inbox`** handles either response envelope — Drime's `/notifications` returns a
+  Laravel `pagination` object, so the op reads `pagination.data` and surfaces `total`.
+  `--limit` maps to `per_page`.
