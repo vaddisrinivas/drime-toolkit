@@ -1,0 +1,55 @@
+name: Bug report
+description: Something doesn't work as documented
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Please do **not** paste your `DRIME_API_TOKEN` or any
+        secret. For security vulnerabilities, use Security → Report a vulnerability instead.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: The exact command or recipe, and the output (redact secrets).
+      render: shell
+    validations:
+      required: true
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Surface
+      options:
+        - CLI
+        - MCP server
+        - Web UI
+        - Browser extension
+        - SDK
+        - GitHub Action
+        - Cloudflare Worker
+        - Other / not sure
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version & Node
+      description: drime-toolkit version (or commit) and `node -v`.
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Confirm
+      options:
+        - label: I ran with the latest version / master
+          required: false
+        - label: I did not include any secrets in this report
+          required: true

@@ -3,14 +3,34 @@
 [![CI](https://github.com/vaddisrinivas/drime-toolkit/actions/workflows/ci.yml/badge.svg)](https://github.com/vaddisrinivas/drime-toolkit/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-An unofficial, **config-driven** community toolkit for [Drime Cloud](https://drime.cloud).
+An independent, **config-driven** toolkit for [Drime Cloud](https://drime.cloud) — one YAML
+registry, every surface generated from it.
 
 Drime ships a REST API but no SDK, CLI or integrations. This gives you all of them from
 **one source**: features are defined once in YAML, and every surface — **CLI, MCP server,
 web UI, browser extension** — is *generated* from that one registry. Add a feature as a
 recipe and it shows up, runnable, on all four. There is no per-feature code in any surface.
+Everything uses Drime's **published public API** (`spec/drime.openapi.yaml`).
 
-> Built strictly on Drime's **official, published API** (`spec/drime.openapi.yaml`).
+## Quick start — three real workflows
+
+```bash
+npm i -g github:vaddisrinivas/drime-toolkit
+export DRIME_API_TOKEN=…        # app.drime.cloud → Settings → Developers
+
+# 1. Ship a build artifact and get a public link (great in CI)
+drime files release ./app.zip
+
+# 2. Clean up: trash every empty folder under a path
+drime storage trash-empty /
+
+# 3. Read an .eml as an email — headers, body, attachments — without downloading
+drime view email 488163222
+```
+
+Drive the same features from Claude Desktop with `drime mcp`, from a form in the web UI
+with `drime ui`, or from a browser popup via the extension. Without a token, every op runs
+in a **simulated** mode so you can try it offline.
 
 ## What you get
 
@@ -21,6 +41,21 @@ recipe and it shows up, runnable, on all four. There is no per-feature code in a
   (open an `.eml` as a readable email, a CSV as a table, an image inline — no download).
 - **A typed SDK** — `createDrime()`, runtime-neutral (Node, browser, extension, Workers).
 - **A GitHub Action** and a **Cloudflare Worker** (see [Integrations](#integrations)).
+
+## Surfaces & status
+
+All surfaces are generated from the same registry, but they differ in how polished the
+shell around them is today:
+
+| Surface | Entry | Status |
+|---|---|---|
+| CLI | `drime` | **stable** |
+| SDK | `createDrime()` | **stable** |
+| MCP server | `drime mcp` | **stable** |
+| GitHub Action | `uses: vaddisrinivas/drime-toolkit@v1` | **stable** |
+| Web UI | `drime ui` | beta |
+| Cloudflare Worker | `integrations/cloudflare` | beta |
+| Browser extension | `npm run generate` → load unpacked | experimental |
 
 ## The idea: `surface = f(registry)`
 
@@ -98,6 +133,9 @@ As a dependency in your own project:
 > the Web Store would add one-click extension install + auto-update.
 
 ## From source (develop)
+
+The installed package runs on **Node 20+** (it ships transpiled `dist/`). Developing from
+source runs TypeScript directly via Node's type stripping, which needs **Node 23.6+**.
 
 ```bash
 git clone https://github.com/vaddisrinivas/drime-toolkit && cd drime-toolkit
