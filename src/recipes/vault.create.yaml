@@ -1,0 +1,16 @@
+# maturity: live — spec-backed (POST /vault/create)
+# Initializes the vault server-side. The exact create payload is undocumented in the
+# spec HAR; passphrase-based key setup is part of the E2E spike (docs/vault-e2e-spike.md).
+id: vault.create
+summary: Initialize your Drime vault (server-side metadata — no passphrase handled here)
+examples:
+  - drime vault create
+effects: write
+needs: [api]
+providers: [api]
+steps:
+  - op: vaultCreate
+    as: v
+  - op: set
+    with:
+      vault: "{{vars.v.entry}}"

@@ -499,8 +499,99 @@ const wsRolesOp: Op = {
   } }],
 };
 
+// ---- vault: CLIENT-SIDE encrypted store. The encryption key is derived from the
+// user's PASSWORD (via the vault's salt + iv; `check` verifies the derived key), so a
+// plain API token CANNOT read or write vault PLAINTEXT. These verbs therefore operate
+// on STRUCTURE/METADATA and CIPHERTEXT REFERENCES only — never decrypting or encrypting.
+// Each hits a published /vault* endpoint live, else simulates. E2E encrypt/decrypt
+// (vault.put/get) is deliberately NOT here — see docs/vault-e2e-spike.md. ----
+const vaultStatusOp: Op = {
+  id: "vaultStatus",
+  providers: [{ name: "api", supports: anyHost, async run(ctx, payload) {
+    if (ctx.drime) {
+      ctx.log("vaultStatus[api]: GET /vault (live)");
+      const j: any = await ctx.drime.request("GET", "/vault");
+      return { ...payload, entry: j?.vault ?? null, onboarded: j?.onboarded ?? null };
+    }
+    ctx.log("vaultStatus[api]: GET /vault (simulated)");
+    return {
+      ...payload,
+      entry: { id: 993, user_id: 15843, salt: "aqtS3SdP/4pgWlGsDewDMw==", check: "YYx1WHsVEwqROOwEzgnXU7fkoyCTVASPkVpVkg==", iv: "VE/FW/XvPwQ2fTB5", created_at: "2025-12-18T16:09:13.000000Z", updated_at: "2025-12-18T16:09:13.000000Z" },
+      onboarded: true,
+    };
+  } }],
+};
+
+const vaultCreateOp: Op = {
+  id: "vaultCreate",
+  providers: [{ name: "api", supports: anyHost, async run(ctx, payload) {
+    // The exact /vault/create payload is NOT in the spec HAR. Any client-derived
+    // crypto material (salt/iv/check from a passphrase) is part of the E2E spike and
+    // intentionally not handled here; we POST the documented endpoint as-is.
+    if (ctx.drime) {
+      ctx.log("vaultCreate[api]: POST /vault/create (live)");
+      const j: any = await ctx.drime.request("POST", "/vault/create", { body: {} });
+      return { ...payload, entry: j?.vault ?? j };
+    }
+    ctx.log("vaultCreate[api]: POST /vault/create (simulated)");
+    return { ...payload, entry: { id: 993, status: "created" } };
+  } }],
+};
+
+const vaultLsOp: Op = {
+  id: "vaultLs",
+  providers: [{ name: "api", supports: anyHost, async run(ctx, _p, _input, cfg) {
+    const folderId = String(cfg?.folder ?? "0");
+    const backup = cfg?.backup === true || cfg?.backup === "true" ? 1 : 0;
+    const limit = Number(cfg?.limit ?? 200);
+    const shape = (e: any) => ({ id: e.id, name: e.name, type: e.type, size: e.file_size ?? 0, encrypted: e.is_encrypted === 1 || e.is_encrypted === true, iv: e.iv ?? null, hash: e.hash ?? null });
+    if (ctx.drime) {
+      ctx.log(`vaultLs[api]: GET /vault/file-entries folderId=${folderId} backup=${backup} (live)`);
+      const entries: any[] = [];
+      for await (const e of ctx.drime.paginate<any>("/vault/file-entries", { folderId, backup })) {
+        entries.push(shape(e));
+        if (entries.length >= limit) break;
+      }
+      return { entries };
+    }
+    ctx.log(`vaultLs[api]: GET /vault/file-entries folderId=${folderId} (simulated)`);
+    const entries = [
+      { id: 111345, name: "Scan 18 Dec 2025.pdf", type: "file", file_size: 371266, is_encrypted: 1, iv: "JLo1M0ZrXoB/M5io", hash: "MTExMzQ1fHBhZA" },
+      { id: 111347, name: "fisk", type: "folder", file_size: 0, is_encrypted: 1, iv: null, hash: "MTExMzQ3fHBhZA" },
+    ].map(shape);
+    return { entries };
+  } }],
+};
+
+const vaultMoveOp: Op = {
+  id: "vaultMove",
+  providers: [{ name: "api", supports: anyHost, async run(ctx, payload, _input, cfg) {
+    const entryIds = asArray(cfg?.ids).map((x) => Number(x));
+    const destinationId = Number(cfg?.to);
+    if (ctx.drime) {
+      ctx.log(`vaultMove[api]: POST /vault/file-entries/move entryIds=[${entryIds.join(",")}] -> ${destinationId} (live)`);
+      await ctx.drime.request("POST", "/vault/file-entries/move", { body: { destinationId, entryIds } });
+    } else ctx.log(`vaultMove[api]: POST /vault/file-entries/move entryIds=[${entryIds.join(",")}] -> ${destinationId} (simulated)`);
+    return accum(payload, "moved", { entryIds, to: destinationId });
+  } }],
+};
+
+const vaultDeleteOp: Op = {
+  id: "vaultDelete",
+  providers: [{ name: "api", supports: anyHost, async run(ctx, payload, _input, cfg) {
+    const entryIds = asArray(cfg?.ids).map((x) => Number(x));
+    const deleteForever = cfg?.forever === true || cfg?.forever === "true";
+    if (ctx.drime && entryIds.length) {
+      ctx.log(`vaultDelete[api]: POST /vault/delete-entries entryIds=[${entryIds.join(",")}] deleteForever=${deleteForever} (live)`);
+      await ctx.drime.request("POST", "/vault/delete-entries", { body: { entryIds, deleteForever } });
+    } else ctx.log(`vaultDelete[api]: POST /vault/delete-entries entryIds=[${entryIds.join(",")}] deleteForever=${deleteForever} (simulated)`);
+    return accum(payload, "deleted", { entryIds, deleteForever });
+  } }],
+};
+
 export const ops: Record<string, Op> = Object.fromEntries(
   [fetchOp, ffmpegOp, uploadOp, listOp, meOp, usageOp, walkOp, setOp, notifyOp, trashOp,
    mkdirOp, moveOp, copyOp, starOp, restoreOp, tagOp, searchOp, unshareOp,
-   workspacesOp, wsCreateOp, wsInfoOp, wsRenameOp, wsDeleteOp, wsRolesOp].map((o) => [o.id, o]),
+   workspacesOp, wsCreateOp, wsInfoOp, wsRenameOp, wsDeleteOp, wsRolesOp,
+   vaultStatusOp, vaultCreateOp, vaultLsOp, vaultMoveOp, vaultDeleteOp].map((o) => [o.id, o]),
 );
