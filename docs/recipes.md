@@ -125,3 +125,19 @@ in the `/me/workspaces` example, but no request path, method, or body for it —
 not invent or guess one. These await endpoint discovery against a live account (e.g. via
 the `webapp-api-recon` flow) before any recipe is added. Until then, manage members in
 the Drime web UI.
+
+## Worked family: `mail.*`
+
+The mail recipes show how a cohesive feature set composes the shared ops without any new
+op code — one pipeline each, folder-based (the official API has no mail tags):
+
+- **`mail.archive`** (`fetch` → `upload` → `mkdir` + `move`) uploads a local `.eml` and
+  files it into `{{base}}/{{folder}}`. It threads the uploaded entry id forward with
+  `{{vars.stored.entryId}}` so the `move` lands the new file, not a searched one.
+- **`mail.file-by-category`** (`mkdir` → `search` → `foreach` `move`) sorts mail that is
+  *already* on Drive into the same folder layout by a search query.
+- **`mail.index`** (`fetch` → `custom: render`) reuses the `.eml` viewer (same custom op as
+  `view.email`) with `kind: email` forced, so the result is always the parsed
+  subject/from/date/attachments card.
+- **`mail.export`** (`fetch` → `set`) pulls a stored `.eml` back out by id — the raw bytes,
+  no parsing. The round-trip counterpart to `mail.archive`.
