@@ -1,0 +1,17 @@
+# maturity: live — spec-backed (GET /workspace/{id})
+id: workspace.info
+summary: Show one workspace's details by id
+examples:
+  - drime workspace info 1873
+effects: read
+needs: [api]
+providers: [api]
+args:
+  id: { type: number, desc: Workspace id }
+steps:
+  - op: wsinfo
+    with: { id: "{{input.id}}" }
+    as: ws
+  - op: set
+    with:
+      workspace: "{{vars.ws.entry}}"

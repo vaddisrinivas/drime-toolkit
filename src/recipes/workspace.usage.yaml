@@ -1,0 +1,14 @@
+# maturity: live — spec-backed (GET /user/space-usage)
+id: workspace.usage
+summary: Show space used and available (per workspace context)
+examples:
+  - drime workspace usage
+effects: read
+needs: [api]
+providers: [api]
+steps:
+  - op: usage
+    as: u
+  - op: set
+    with:
+      usage: "{{vars.u.entry}}"

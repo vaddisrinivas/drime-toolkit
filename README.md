@@ -182,8 +182,9 @@ install + auto-update for non-technical users. Firefox accepts signed self-hoste
 
 ## Features
 
-**57 features, every one implemented** and exposed on all four surfaces — accounts,
-files, storage cleanup, media conversion, backup, sharing, and viewers. No stubs: a test
+**64 features, every one implemented** and exposed on all four surfaces — accounts,
+workspace admin, files, storage cleanup, media conversion, backup, sharing, and viewers.
+No stubs: a test
 (`catalog: public ships NO stubs`) fails the build if a recipe isn't actually implemented,
 and a runtime-parity test fails if any op can't resolve on `cli`, `daemon`, `browser` or
 `extension`. Browse them with `npm run cli`.

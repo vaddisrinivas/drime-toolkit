@@ -164,6 +164,68 @@ test("account.report: summarizes identity + usage in one call", async () => {
   assert.ok((r.result.report as any)?.usage, "report includes usage");
 });
 
+test("workspace.ls: lists workspaces with members + role (simulated)", async () => {
+  const f = byId("workspace.ls")!;
+  const r = await run(f, {}, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.workspaces, "api");
+  const entries = r.result.entries as any[];
+  assert.equal(entries.length, 2);
+  assert.ok(entries.every((w) => "members" in w && "role" in w), "each row carries members + role");
+});
+
+test("workspace.create: POST /workspace returns the new workspace", async () => {
+  const f = byId("workspace.create")!;
+  const r = await run(f, { name: "Kids" }, { host: "extension", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.wscreate, "api");
+  assert.equal((r.result.workspace as any).name, "Kids");
+});
+
+test("workspace.info: GET /workspace/{id} echoes the id", async () => {
+  const f = byId("workspace.info")!;
+  const r = await run(f, { id: 1873 }, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.wsinfo, "api");
+  assert.equal((r.result.workspace as any).id, 1873);
+});
+
+test("workspace.rename: PUT /workspace/{id} applies the new name", async () => {
+  const f = byId("workspace.rename")!;
+  const r = await run(f, { id: 1873, name: "Household" }, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.wsrename, "api");
+  assert.deepEqual(r.result.workspace, { id: 1873, name: "Household" });
+});
+
+test("workspace.delete: destructive, gated by confirm, accumulates deleted", async () => {
+  const f = byId("workspace.delete")!;
+  const denied = await run(f, { id: 1874 }, { host: "cli", confirm: () => false });
+  assert.equal(denied.ok, false);
+  assert.match(denied.error!, /confirm/);
+  const ok = await run(f, { id: 1874 }, { host: "cli", confirm: () => true });
+  assert.equal(ok.ok, true, ok.error);
+  assert.equal(ok.providersUsed.wsdelete, "api");
+  assert.equal((ok.result.deleted as any[])[0].id, 1874);
+});
+
+test("workspace.roles: GET /workspace_roles lists role names", async () => {
+  const f = byId("workspace.roles")!;
+  const r = await run(f, {}, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.wsroles, "api");
+  const entries = r.result.entries as any[];
+  assert.ok(entries.some((x) => x.name === "Workspace Owner"), "includes the owner role");
+});
+
+test("workspace.usage: reuses the space-usage op", async () => {
+  const f = byId("workspace.usage")!;
+  const r = await run(f, {}, { host: "cli", confirm: () => true });
+  assert.equal(r.ok, true, r.error);
+  assert.equal(r.providersUsed.usage, "api");
+  assert.ok((r.result.usage as any).usedGB >= 0, "surfaces a usage figure");
+});
+
 const EML = [
   "From: Alice <alice@example.com>",
   "To: Bob <bob@example.com>",

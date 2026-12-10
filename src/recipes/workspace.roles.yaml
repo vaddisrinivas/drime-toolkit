@@ -1,0 +1,10 @@
+# maturity: live — spec-backed (GET /workspace_roles)
+id: workspace.roles
+summary: List the available workspace roles
+examples:
+  - drime workspace roles
+effects: read
+needs: [api]
+providers: [api]
+steps:
+  - op: wsroles
