@@ -1,0 +1,37 @@
+# maturity: draft — net-new workflow over shared ops (fetch local -> upload -> mkdir + move).
+# Archive a local .eml into Drime, filing it into a category/date subfolder.
+# Same folder-based organization as mail.file-by-category — no tags, official API only.
+id: mail.archive
+summary: Upload a local .eml and file it into a category/date subfolder (folder-based, no tags)
+examples:
+  - drime mail archive ./inbox/2026-12-invoice.eml --folder Finance/2026-12
+  - drime mail archive ./saved/offer.eml --folder Work --base Email-Archive
+effects: write
+needs:
+  - api
+  - fs
+args:
+  input:
+    type: string
+    desc: Local path of the .eml file to archive
+options:
+  folder:
+    type: string
+    default: Inbox
+    desc: Category and/or date subpath under base (e.g. "Finance/2026-12"); may nest with "/"
+  base:
+    type: string
+    default: Email-Archive
+    desc: Root folder that holds the category subfolders
+steps:
+  - op: mkdir
+    with:
+      path: "{{input.base}}/{{input.folder}}"
+  - op: fetch
+  - op: upload
+    as: stored
+  - op: move
+    with:
+      id: "{{vars.stored.entryId}}"
+      name: "{{vars.stored.name}}"
+      to: "{{input.base}}/{{input.folder}}"
