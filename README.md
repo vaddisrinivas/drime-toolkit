@@ -39,7 +39,8 @@ server). Without a token, commands that need Drime stop with an error; set
 - **A CLI** — `drime files release ./app.zip`, `drime storage trash-empty`, scripting, cron.
 - **An MCP server** — drive your Drive from Claude Desktop or any MCP client (`drime mcp`).
 - **A web UI** — schema-driven forms for every feature, generated from the registry,
-  served on 127.0.0.1 only by `drime ui`.
+  served on 127.0.0.1 only by `drime ui`, and runs features only with the session secret
+  it prints (see [Web UI access](#web-ui-access)).
 - **A browser extension** — the same features in a popup, including **file viewers**
   (open an `.eml` as a readable email, a CSV as a table, an image inline — no download).
   It needs a running `drime ui`; it does not work alone.
@@ -142,7 +143,7 @@ npm install        # builds dist/ via the prepare script
 npm test           # parity + grammar + viewer tests
 
 npm run cli        # list / run features on the CLI
-npm run ui         # web UI at http://127.0.0.1:8787
+npm run ui         # web UI; open the printed http://127.0.0.1:8787/#token=... URL
 npm run mcp        # MCP stdio server
 npm run generate   # emit the UI + unpacked extension under ./generated/
 ```
@@ -161,6 +162,24 @@ Without a token, commands that need Drime stop with `DRIME_API_TOKEN is not set`
 
 Destructive commands ask for confirmation; in scripts and other non-interactive shells
 pass `--yes`.
+
+### Web UI access
+
+`drime ui` runs features with your Drime token, so every run needs a second, local secret.
+It makes a new random one at each start and prints it in the URL:
+
+```
+UI on http://127.0.0.1:8787/#token=...
+```
+
+Open that full URL. The page keeps the secret for the tab and removes it from the address
+bar; the part after `#` is never sent to the server. In the extension popup, paste the
+token into the field at the top. To keep the same token across restarts, set
+`DRIME_UI_TOKEN` (at least 16 printable characters, no spaces). Anyone who has the token
+and can reach the server can run any feature, so treat it like a password.
+
+A script calling `POST /run` sends it in the `x-drime-ui-token` header; without it the
+server answers 401 and runs nothing.
 
 ## Integrations
 
@@ -218,7 +237,8 @@ npm run ui                          # local server the extension calls (127.0.0.
 ```
 
 Open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked**, and
-select `generated/extension`. (The Chrome Web Store is optional — only for one-click
+select `generated/extension`, then paste the token printed by `npm run ui` into the popup.
+(The Chrome Web Store is optional — only for one-click
 install + auto-update for non-technical users. Firefox accepts signed self-hosted XPIs.)
 
 ### Mail archive (folder-based, no tags)
@@ -281,6 +301,18 @@ drime index restore               # pull the newest backup back down
 | `index.sync` | write | incremental re-crawl, added/modified/deleted delta vs the `lastSync` watermark, new watermark, auto-backup |
 | `index.status` | read | entry count, `lastSync`, and current drift |
 | `index.backup` / `index.restore` | write | push/pull the index JSON to/from the hidden `.drime-index/` folder |
+
+`index find` and `index status` show a missing index as empty. `sync folder`, `storage offload`
+and `index backup` read Drive first whenever there is no index for the current account, which
+can take a while on a large Drive. An index that cannot be read or parsed stops every command
+that needs it, and the file is left as it is. `index build` and `index restore` still work:
+they move the bad file to `<path>.corrupt-<timestamp>` and write a new one.
+
+Each index records the account and workspace it mirrors. With a different token or
+`DRIME_WORKSPACE_ID`, the default path switches to a separate file
+(`~/.drime/index.u<userId>-w<workspaceId>.json`), and a `--index` file that belongs to someone
+else is refused. `index find` and `index status` stay offline, so pass `--index` to read
+another account's file. See [docs/recipes.md](docs/recipes.md#local-only-stateful-ops).
 
 ## Extending
 

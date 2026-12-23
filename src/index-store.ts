@@ -4,9 +4,11 @@
 // compute a client-side delta (there is no server-side changes endpoint), and the
 // JSON can be backed up to / restored from Drime. Node-only (fs); the ops that use
 // it are registered cli/daemon-only, mirroring the native:fs providers in ops.ts.
-import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { constants, readdir } from "node:fs";
+import { access, chmod, copyFile, lstat, mkdir, open, readdir as readdirAsync, readFile, readlink, realpath, rename, rm, stat, writeFile } from "node:fs/promises";
+import { createHash, randomUUID } from "node:crypto";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { glob } from "tinyglobby";
 import type { Drime, FileEntry } from "./sdk/index.ts";
 
@@ -22,12 +24,16 @@ export type IndexEntry = {
   type: string; // "folder" | mime-ish file type
 };
 
+/** Whose drive an index mirrors. Never a token, a name or an email. */
+export type IndexOwner = { base: string; userId: number; workspaceId: number };
+
 /** The on-disk document. `lastSync` is the delta watermark; `builtAt` is the last full crawl. */
 export type IndexFile = {
   version: 1;
   builtAt: string | null;
   lastSync: string | null;
   entries: IndexEntry[];
+  owner?: IndexOwner; // absent in indexes written before owners were recorded
 };
 
 export type Delta = { added: IndexEntry[]; modified: IndexEntry[]; deleted: IndexEntry[] };
@@ -36,34 +42,130 @@ export const emptyIndex = (): IndexFile => ({ version: 1, builtAt: null, lastSyn
 
 const expandHome = (p: string) => (p === "~" || p.startsWith("~/") ? join(homedir(), p.slice(1)) : p);
 
+/** The path the user chose with `--index` or DRIME_INDEX, or "" for the default. */
+export function chosenIndexPath(explicit?: string, env: Record<string, string | undefined> = (globalThis as any).process?.env ?? {}): string {
+  return (explicit && explicit.trim()) || (env.DRIME_INDEX && env.DRIME_INDEX.trim()) || "";
+}
+
 /** Resolve the index path: explicit flag (`--index`) > DRIME_INDEX env > ~/.drime/index.json. */
 export function resolveIndexPath(explicit?: string, env: Record<string, string | undefined> = (globalThis as any).process?.env ?? {}): string {
-  const pick = (explicit && explicit.trim()) || (env.DRIME_INDEX && env.DRIME_INDEX.trim()) || "";
+  const pick = chosenIndexPath(explicit, env);
   // sample data from a simulated run must never overwrite the real index
   return pick ? expandHome(pick) : join(homedir(), ".drime", env.DRIME_SIMULATE ? "index.simulated.json" : "index.json");
 }
 
-function normalize(j: any): IndexFile {
+export const sameOwner = (a: IndexOwner, b: IndexOwner): boolean =>
+  a.base === b.base && a.userId === b.userId && a.workspaceId === b.workspaceId;
+
+/** Where an owner's index lives when the default file is someone else's. */
+export function ownerIndexPath(path: string, o: IndexOwner, defaultBase: string): string {
+  const base = o.base === defaultBase ? "" : `-${createHash("sha256").update(o.base).digest("hex").slice(0, 8)}`;
+  return path.replace(/\.json$/, `.u${o.userId}-w${o.workspaceId}${base}.json`);
+}
+
+/** The per-owner index files next to the default one. */
+export async function siblingIndexes(path: string): Promise<string[]> {
+  const stem = `${basename(path, ".json")}.u`;
+  const names = await readdirAsync(dirname(path)).catch(() => []);
+  return names.filter((n) => n.startsWith(stem) && /^\d+-w\d+(-[0-9a-f]{8})?\.json$/.test(n.slice(stem.length))).sort();
+}
+
+/** A well-formed owner with only its three fields, else undefined. */
+function toOwner(o: any): IndexOwner | undefined {
+  const ok = typeof o?.base === "string" && o.base && Number.isSafeInteger(o.userId) && o.userId > 0 && Number.isSafeInteger(o.workspaceId) && o.workspaceId >= 0;
+  return ok ? { base: o.base, userId: o.userId, workspaceId: o.workspaceId } : undefined;
+}
+
+export function normalize(j: any): IndexFile {
+  const owner = toOwner(j?.owner);
   return {
     version: 1,
     builtAt: typeof j?.builtAt === "string" ? j.builtAt : null,
     lastSync: typeof j?.lastSync === "string" ? j.lastSync : null,
     entries: Array.isArray(j?.entries) ? (j.entries as IndexEntry[]) : [],
+    ...(owner && { owner }),
   };
 }
 
-/** Load the index JSON; a missing/corrupt file yields an empty index (first run is not an error). */
+/** Load the index JSON. Only a missing file is an empty index (first run is not an
+ *  error). Anything else unusable throws: treating it as empty would re-upload
+ *  everything and could push an empty index over a good backup. */
 export async function loadIndex(path: string): Promise<IndexFile> {
+  const bad = (why: string) =>
+    new Error(`index ${path} ${why}; left unchanged. \`drime index restore\` or \`drime index build\` moves it aside and writes a new one`);
+  let text: string;
   try {
-    return normalize(JSON.parse(await readFile(path, "utf8")));
+    text = await readFile(path, "utf8");
+  } catch (e: any) {
+    if (e.code === "ENOENT") return emptyIndex();
+    throw bad(`cannot be read (${e.code ?? e.message})`);
+  }
+  let j: any;
+  try {
+    j = JSON.parse(text);
   } catch {
-    return emptyIndex();
+    throw bad("is not valid JSON");
+  }
+  if (!Array.isArray(j?.entries)) throw bad("has no entries array");
+  return normalize(j);
+}
+
+/** The file a write to `path` must land on: symlinks are followed, even dangling ones. */
+async function linkTarget(path: string): Promise<string> {
+  let p = path;
+  for (let hops = 0; hops < 32; hops++) {
+    let link: string;
+    try {
+      link = await readlink(p);
+    } catch (e: any) {
+      if (e.code === "EINVAL" || e.code === "ENOENT") return p; // not a link, or nothing there
+      throw e;
+    }
+    p = resolve(await realpath(dirname(p)), link);
+  }
+  throw new Error(`too many symlinks at ${path}`);
+}
+
+const asideName = (target: string, why: "corrupt" | "unowned") => `${target}.${why}-${new Date().toISOString().replace(/[:.]/g, "-")}`;
+
+/** Before an index without an owner is replaced: keep a copy at <path>.unowned-<timestamp>.
+ *  A copy, so a failed save leaves the index where it was. */
+export async function keepUnownedIndex(path: string): Promise<string> {
+  const target = await linkTarget(path);
+  const aside = asideName(target, "unowned");
+  await copyFile(target, aside, constants.COPYFILE_EXCL);
+  return aside;
+}
+
+/** Before an index is rebuilt or restored: move an unusable one to
+ *  <path>.corrupt-<timestamp> and return that name. Only a regular file is moved. */
+export async function setAsideCorruptIndex(path: string): Promise<string | undefined> {
+  try {
+    await loadIndex(path);
+    return undefined;
+  } catch (err) {
+    const target = await linkTarget(path);
+    if (!(await stat(target)).isFile()) throw err;
+    const aside = asideName(target, "corrupt");
+    await rename(target, aside);
+    return aside;
   }
 }
 
+/** Write atomically (temp file, then rename), keeping an existing file's mode and any symlink. */
 export async function saveIndex(path: string, idx: IndexFile): Promise<void> {
-  await mkdir(dirname(path), { recursive: true });
-  await writeFile(path, JSON.stringify(idx, null, 2));
+  const target = await linkTarget(path);
+  await mkdir(dirname(target), { recursive: true });
+  const mode = await stat(target).then((s) => s.mode & 0o777, () => undefined);
+  const tmp = `${target}.${randomUUID()}.tmp`;
+  try {
+    await writeFile(tmp, JSON.stringify(idx, null, 2), { flag: "wx", mode });
+    if (mode !== undefined) await chmod(tmp, mode); // the umask may have narrowed it
+    await rename(tmp, target);
+  } catch (e) {
+    await rm(tmp, { force: true });
+    throw e;
+  }
 }
 
 /** Serialize exactly what saveIndex writes (used by backup to upload the same bytes). */
@@ -176,29 +278,70 @@ export async function crawl(drime?: Drime): Promise<IndexEntry[]> {
 // sub-ms mtime would otherwise always read as "newer" and re-upload forever).
 export type LocalFile = { relPath: string; absPath: string; size: number; mtimeMs: number };
 
-/** List every file under `root`, relative paths "/"-joined. The recursive crawl and
- *  glob matching are delegated to tinyglobby; we only stat for size + mtime. mtimeMs is
- *  floored to whole ms so the watermark round-trips exactly (we persist updated_at at ms
- *  precision, so a sub-ms mtime would otherwise always read as "newer" and re-upload). A
- *  missing/unreadable root yields nothing (first run is not an error). */
-export async function walkLocalDir(root: string): Promise<LocalFile[]> {
-  let rels: string[];
+/** What a walk left out, by reason. */
+export type Excluded = { hidden: number; secret: number; symlink: number; unreadable: number };
+
+const HIDDEN = /(^|\/)\./;
+const SECRET = /(\.(pem|p12|pfx|jks|keystore|kdbx|ppk)|(^|\/)id_(rsa|dsa|ecdsa|ed25519)[^/]*)$/i;
+
+// ".key" is both a private key and an Apple Keynote document (a zip, so it starts "PK")
+async function isSecret(rel: string, abs: string): Promise<boolean> {
+  if (!/\.key$/i.test(rel)) return SECRET.test(rel);
   try {
-    rels = (await glob("**/*", { cwd: root, onlyFiles: true, dot: true })).sort();
+    const f = await open(abs);
+    try {
+      const head = Buffer.alloc(2);
+      await f.read(head, 0, 2, 0);
+      return head.toString("latin1") !== "PK";
+    } finally {
+      await f.close();
+    }
   } catch {
-    return [];
+    return true;
   }
-  const out: LocalFile[] = [];
+}
+
+/** List the files under `root`, relative paths "/"-joined. The recursive crawl is
+ *  delegated to tinyglobby; we only lstat for size + mtime. mtimeMs is floored to whole
+ *  ms so the watermark round-trips exactly (we persist updated_at at ms precision, so a
+ *  sub-ms mtime would otherwise always read as "newer" and re-upload). Symlinks below
+ *  `root` are never followed or returned; hidden and key/credential files only with
+ *  `includeHidden`. A missing or unreadable `root` throws; an unreadable folder or
+ *  file below it is counted and left out while the rest is listed. */
+export async function walkLocalDir(root: string, opts: { includeHidden?: boolean } = {}): Promise<{ files: LocalFile[]; excluded: Excluded }> {
+  const files: LocalFile[] = [];
+  const excluded: Excluded = { hidden: 0, secret: 0, symlink: 0, unreadable: 0 };
+  try {
+    await readdirAsync(root);
+  } catch (e: any) {
+    if (e.code === "ENOENT" || e.code === "ENOTDIR") throw new Error(`folder not found: ${root}`);
+    throw new Error(`cannot read folder ${root} (${e.code ?? e.message})`);
+  }
+  // tinyglobby drops symlinks without reporting them, so count them as directories are read
+  const countingReaddir = (dir: any, options: any, done: any) =>
+    readdir(dir, options, (err: any, entries: any) => {
+      if (err && err.code !== "ENOENT") excluded.unreadable++;
+      excluded.symlink += entries?.filter((e: any) => e.isSymbolicLink()).length ?? 0;
+      done(null, err ? [] : entries); // one bad subfolder must not empty the whole walk
+    });
+  const rels = (await glob("**/*", { cwd: root, onlyFiles: true, dot: true, followSymbolicLinks: false, fs: { readdir: countingReaddir as any } })).sort();
   for (const rel of rels) {
     const abs = join(root, rel);
     try {
-      const s = await stat(abs);
-      out.push({ relPath: rel, absPath: abs, size: s.size, mtimeMs: Math.floor(s.mtimeMs) });
-    } catch {
-      // a file that vanished between listing and stat is simply skipped
+      const s = await lstat(abs);
+      if (!s.isFile()) continue; // never a symlink, even if the listing offers one
+      if (!opts.includeHidden && HIDDEN.test(rel)) excluded.hidden++;
+      else if (!opts.includeHidden && (await isSecret(rel, abs))) excluded.secret++;
+      else {
+        await access(abs, constants.R_OK);
+        files.push({ relPath: rel, absPath: abs, size: s.size, mtimeMs: Math.floor(s.mtimeMs) });
+      }
+    } catch (e: any) {
+      // a file that vanished after the listing is simply skipped
+      if (e.code !== "ENOENT") excluded.unreadable++;
     }
   }
-  return out;
+  return { files, excluded };
 }
 
 /** Join a destination folder and a local relative path into an index-style path (no leading slash). */

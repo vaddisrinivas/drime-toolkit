@@ -36,6 +36,30 @@ function renderView(v){
   return '<pre class="viewtext">'+esc(v.text)+'</pre>';
 }
 
+// The secret \`drime ui\` prints. It arrives in the URL fragment (never sent to the
+// server) or, in the extension popup, is pasted into the field below.
+const TOKEN_KEY = "drime-ui-token";
+const tokens = () => HOST === "extension" ? localStorage : sessionStorage;
+function takeToken() {
+  const t = new URLSearchParams(location.hash.slice(1)).get("token");
+  if (!t) return;
+  tokens().setItem(TOKEN_KEY, t);
+  history.replaceState(null, "", location.pathname + location.search);
+}
+takeToken();
+addEventListener("hashchange", takeToken); // a new URL pasted into this tab does not reload it
+if (HOST === "extension") {
+  const label = document.createElement("label");
+  label.innerHTML = 'Token (paste the token printed by drime ui)<input type="password" autocomplete="off">';
+  const box = label.querySelector("input");
+  box.value = tokens().getItem(TOKEN_KEY) || "";
+  box.addEventListener("input", () => tokens().setItem(TOKEN_KEY, box.value.trim()));
+  root.appendChild(label);
+}
+const NO_AUTH = HOST === "extension"
+  ? "unauthorized: paste the token printed by drime ui (it changes each time drime ui starts)"
+  : "unauthorized: open the full URL printed by drime ui, including #token=...";
+
 function field(key, spec) {
   const def = spec.default;
   if (spec.enum) {
@@ -78,8 +102,9 @@ for (const f of REG) {
     view.hidden = true; view.innerHTML = "";
     out.hidden = false; out.textContent = "running...";
     try {
-      const r = await fetch(RUN_URL, { method:"POST", headers:{"content-type":"application/json"},
+      const r = await fetch(RUN_URL, { method:"POST", headers:{"content-type":"application/json", "x-drime-ui-token": tokens().getItem(TOKEN_KEY) || ""},
         body: JSON.stringify({ id: f.id, input }) });
+      if (r.status === 401) { out.textContent = NO_AUTH; return; }
       const j = await r.json();
       if (j.ok && j.result && j.result.view) {
         // a view.* feature returned a renderable model — paint it, hide the raw dump
@@ -129,7 +154,9 @@ const STYLE = /* css */ `
 
 /** The client script: registry and endpoint globals, then the form renderer. */
 export function uiScript(host: string, runUrl: string, reg = publicRegistry()) {
-  return `window.__REGISTRY=${JSON.stringify(reg)};window.__HOST=${JSON.stringify(host)};window.__RUN_URL=${JSON.stringify(runUrl)};\n${AUTOFORM}`;
+  // "<" is escaped so no value can close the inline <script> tag
+  const js = (v: unknown) => JSON.stringify(v).replace(/</g, "\\u003c");
+  return `window.__REGISTRY=${js(reg)};window.__HOST=${js(host)};window.__RUN_URL=${js(runUrl)};\n${AUTOFORM}`;
 }
 
 /** `scriptSrc` references the script as a file instead of inlining it (MV3 forbids inline scripts). */

@@ -19,7 +19,10 @@ if (argv[0] === "mcp") {
 async function runCli() {
   const simulate = !!process.env.DRIME_SIMULATE;
   let drime;
-  if (!simulate) try { drime = drimeFromEnv(); } catch { /* no token: the kernel reports it */ }
+  if (!simulate) try { drime = drimeFromEnv(); } catch (e) {
+    // no token: the kernel reports it; with a token, the setting itself is wrong
+    if (process.env.DRIME_API_TOKEN || process.env.DRIME_TOKEN) { console.error(e.message); process.exit(1); }
+  }
 
   const cli = buildCli(undefined, { drime, requireLive: !simulate });
 

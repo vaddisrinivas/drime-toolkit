@@ -19,6 +19,12 @@ All notable changes to this project are documented here. The format is based on
 - **Breaking:** `vault.rm` requires `--forever`; vault deletion is permanent.
 - **Breaking:** `account.usage` and `workspace.report` rename `limitGB` to `availableGB` (it
   was always the space still available).
+- **Breaking:** `sync.folder` no longer uploads hidden files or key/credential files unless you
+  pass `--include-hidden`, and `storage.offload` never does. Neither one uploads or follows
+  symlinks. Both report what they left out in `excluded`.
+- **Breaking:** `drime ui` runs a feature only with the session secret it prints at start.
+  Open the printed `#token=...` URL, paste the token into the extension popup, or send the
+  `x-drime-ui-token` header. `DRIME_UI_TOKEN` sets a fixed one.
 - Media features run on `cli`/`daemon` only; the web UI and extension use a local
   `drime ui` server.
 - Reduced hand-rolled code by adopting maintained libraries:
@@ -50,6 +56,12 @@ All notable changes to this project are documented here. The format is based on
   `bridge` providers.
 
 ### Fixed
+- The local index now records its account, workspace and API base. Before, `sync.folder` and
+  `storage.offload` run with a second account or workspace could treat files as already on Drive,
+  upload nothing and report success. If you did that, run those commands again. A live
+  `sync.folder`, `storage.offload` or `index.backup` with no index for the current account,
+  including the first one after upgrading, reads Drive once first (slow on a large Drive). An old
+  index is kept as `<path>.unowned-<timestamp>`.
 - Files with no date no longer match `>`/`<` age rules, and `workspace.broadcast-share`
   accepts a folder path or id and refuses the drive root.
 - `"false"` is no longer read as true; `--yes` no longer swallows the next argument.
@@ -61,10 +73,33 @@ All notable changes to this project are documented here. The format is based on
   is not applied; `files.revoke-share` deletes the public link.
 - `index.restore` restores the newest backup, not the oldest.
 - `drime ui` now exists, and the extension popup renders.
+- A corrupt or unreadable local index is now an error instead of an empty index, which could
+  re-upload everything and back up an empty index. `index.build` and `index.restore` move the
+  bad file aside and recover.
+- The local index is written atomically, keeping its file mode and symlink.
+- `sync.folder` and `storage.offload` report a missing folder as an error, and one unreadable
+  subfolder or file no longer yields an empty success; it is counted in `excluded.unreadable`.
+- `storage.offload` checks for `~/.Trash` before uploading anything it will purge, and can
+  move files to a Trash on another volume (copy, verify, then remove).
+- SDK: after a network error or 502, only requests that are safe to repeat are retried, so an
+  upload or invite can no longer run twice. Aborting stops retries and waits at once.
+  `Retry-After` accepts dates, and the SDK gives up when asked to wait over 60 seconds.
+- SDK: an invalid `DRIME_WORKSPACE_ID` or `withWorkspace` id is an error instead of silently
+  meaning the personal workspace.
+- SDK multipart uploads: resuming keeps the original part size and rejects data of another
+  size, a failed part stops the others, and part URLs are signed as they are needed.
+- SDK multipart uploads: if the server may already have assembled the file, the upload is kept
+  for resuming instead of aborted; if only the file entry failed, resuming just creates it.
 
 ### Security
+- Earlier versions of `sync.folder` and `storage.offload` could upload private files: hidden
+  files (`sync.folder`, such as `.env` or `.git/`), keys, and files outside the chosen folder
+  reached through symlinks. Nothing already uploaded is removed. If you synced or offloaded such
+  a folder, check Drime for these files, delete them there and replace any exposed keys.
 - The web UI server binds to 127.0.0.1, checks Host and Origin, and no longer serves
   arbitrary files.
+- `POST /run` requires a session secret, so another installed browser extension can no longer
+  run features (including destructive ones) with your token.
 - Uploads no longer send the full local path as the file name.
 - `files.share` no longer echoes the link password.
 

@@ -3,25 +3,35 @@
 // `- custom: <name>`. This is how the ~82 non-pipeline features stay as config at
 // the recipe level while their irreducible logic stays as code — without growing
 // the YAML grammar into a programming language.
-import { mkdtemp, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { exec, resolveEntryId, sha256Hex, type Op } from "./ops.ts";
+import { exec, resolveEntryId, sha256Hex, type Op, type OpCtx } from "./ops.ts";
+import { createDrime } from "./sdk/index.ts";
 import { buildView } from "./viewers.ts";
-import { lastOpenedMap, planOffload } from "./offload.ts";
+import { lastOpenedMap, moveToTrash, planOffload } from "./offload.ts";
 import {
+  chosenIndexPath,
   crawl,
   computeDelta,
+  emptyIndex,
   findEntries,
   indexBytes,
+  keepUnownedIndex,
   loadIndex,
+  normalize,
+  ownerIndexPath,
   planFolderSync,
   resolveIndexPath,
+  sameOwner,
   saveIndex,
+  setAsideCorruptIndex,
+  siblingIndexes,
   walkLocalDir,
   type IndexEntry,
   type IndexFile,
+  type IndexOwner,
 } from "./index-store.ts";
 
 const onHosts =
@@ -120,6 +130,77 @@ const INDEX_REMOTE_NAME = "index.json";
 const pathOf = (cfg: any, input: any): string => resolveIndexPath(cfg?.path ?? input?.index);
 const nowIso = () => new Date().toISOString();
 
+const DEFAULT_BASE = createDrime().base;
+const owners = new WeakMap<OpCtx, Promise<IndexOwner>>(); // one GET /users/me per run
+
+function currentOwner(ctx: OpCtx): Promise<IndexOwner> {
+  const drime = ctx.drime!;
+  let owner = owners.get(ctx);
+  if (!owner) {
+    owner = drime.request("GET", "/users/me").then((me: any) => {
+      const userId = Number((me?.user ?? me?.data ?? me)?.id);
+      if (!Number.isSafeInteger(userId) || userId <= 0) {
+        throw new Error("cannot tell which Drime account this token belongs to (GET /users/me returned no user id); the local index was not used");
+      }
+      return { base: drime.base, userId, workspaceId: drime.workspaceId };
+    });
+    owners.set(ctx, owner);
+  }
+  return owner;
+}
+
+/** The index file this run uses. A live run never gets another owner's file: the default
+ *  path falls back to a per-owner sibling, a chosen path is an error. `recovers` (build,
+ *  restore) lets an unusable file through so it can be moved aside. */
+async function chooseIndex(ctx: OpCtx, cfg: any, input: any, recovers = false): Promise<{ path: string; idx: IndexFile; owner?: IndexOwner }> {
+  const path = pathOf(cfg, input);
+  const read = (p: string) => (recovers ? loadIndex(p).catch(emptyIndex) : loadIndex(p));
+  const idx = await read(path);
+  if (!ctx.drime) return { path, idx };
+  const owner = await currentOwner(ctx);
+  if (!idx.owner || sameOwner(idx.owner, owner)) return { path, idx, owner };
+  const foreign = (p: string) => new Error(`index ${p} belongs to another Drime account, workspace or API base; left unchanged. Pass a different --index (or DRIME_INDEX)`);
+  if (chosenIndexPath(cfg?.path ?? input?.index)) throw foreign(path);
+  const sibling = ownerIndexPath(path, owner, DEFAULT_BASE);
+  const own = await read(sibling);
+  if (own.owner && !sameOwner(own.owner, owner)) throw foreign(sibling);
+  ctx.log(`index: ${path} belongs to another account, workspace or API base; using ${sibling}`);
+  return { path: sibling, idx: own, owner };
+}
+
+/** A simulated run has no account, so it must not write over an index that has one. */
+function refuseOwned(path: string, idx: IndexFile): void {
+  if (idx.owner) throw new Error(`index ${path} mirrors a real Drime account; a simulated run will not write over it. Pass a different --index`);
+}
+
+/** The index to plan against. A live run trusts only a file that records this owner: missing
+ *  or unowned, it reads Drive first (`crawled`). `unowned` tells saveOwned to keep the old file. */
+async function openIndex(ctx: OpCtx, cfg: any, input: any, writes: boolean): Promise<{ path: string; idx: IndexFile; crawled: boolean; unowned: boolean }> {
+  const { path, idx, owner } = await chooseIndex(ctx, cfg, input);
+  if (!owner) {
+    if (writes) refuseOwned(path, idx);
+    return { path, idx, crawled: false, unowned: false };
+  }
+  if (idx.owner) return { path, idx, crawled: false, unowned: false }; // chooseIndex saw it match
+  ctx.log(`index: no index for this account at ${path}; reading Drive first`);
+  const at = nowIso();
+  return { path, idx: { version: 1, builtAt: at, lastSync: at, entries: await crawl(ctx.drime), owner }, crawled: true, unowned: isUnowned(idx, owner) };
+}
+
+async function saveOwned(ctx: OpCtx, path: string, idx: IndexFile, unowned: boolean): Promise<void> {
+  if (unowned) ctx.log(`index: the old index was kept at ${await keepUnownedIndex(path)}`);
+  await saveIndex(path, idx);
+}
+
+const isUnowned = (old: IndexFile, owner?: IndexOwner): boolean => !!owner && !old.owner && old.entries.length > 0;
+
+/** Offline ops cannot know the current account: say that other indexes exist. */
+async function noteSiblings(ctx: OpCtx, cfg: any, input: any, path: string): Promise<void> {
+  if (chosenIndexPath(cfg?.path ?? input?.index)) return;
+  const others = await siblingIndexes(path);
+  if (others.length) ctx.log(`index: other accounts or workspaces have their own index next to ${path} (${others.join(", ")}); --index selects one`);
+}
+
 // index.build — full recursive crawl -> persist every entry locally.
 const indexBuild: Op = {
   id: "indexBuild",
@@ -128,12 +209,15 @@ const indexBuild: Op = {
       name: "native:fs",
       supports: fsHosts,
       async run(ctx, payload, input, cfg) {
-        const path = pathOf(cfg, input);
+        const { path, idx: old, owner } = await chooseIndex(ctx, cfg, input, true);
+        if (!ctx.drime) refuseOwned(path, old);
         ctx.log(`index.build[native:fs]: crawling drive -> ${path}${ctx.drime ? " (live)" : " (simulated)"}`);
         const entries = await crawl(ctx.drime);
         const at = nowIso();
-        const idx: IndexFile = { version: 1, builtAt: at, lastSync: at, entries };
-        await saveIndex(path, idx);
+        const idx: IndexFile = { version: 1, builtAt: at, lastSync: at, entries, owner };
+        const aside = await setAsideCorruptIndex(path);
+        if (aside) ctx.log(`index.build[native:fs]: the old index was unusable, moved to ${aside}`);
+        await saveOwned(ctx, path, idx, isUnowned(old, owner));
         ctx.log(`index.build[native:fs]: indexed ${entries.length} entries`);
         return { ...payload, index: path, count: entries.length, builtAt: at, entries };
       },
@@ -154,8 +238,9 @@ const indexFind: Op = {
         const query = String(cfg?.query ?? input?.query ?? "");
         const idx = await loadIndex(path);
         const entries = findEntries(idx, query);
+        await noteSiblings(ctx, cfg, input, path);
         ctx.log(`index.find[native:fs]: "${query}" -> ${entries.length}/${idx.entries.length} (local, no API)`);
-        return { ...payload, index: path, query, count: entries.length, entries };
+        return { ...payload, index: path, owner: idx.owner, query, count: entries.length, entries };
       },
     },
   ],
@@ -169,14 +254,17 @@ const indexSync: Op = {
       name: "native:fs",
       supports: fsHosts,
       async run(ctx, payload, input, cfg) {
-        const path = pathOf(cfg, input);
-        const old = await loadIndex(path);
+        const { path, idx: found, owner } = await chooseIndex(ctx, cfg, input);
+        if (!ctx.drime) refuseOwned(path, found);
+        const unowned = isUnowned(found, owner);
+        if (unowned) ctx.log(`index.sync[native:fs]: ${path} does not say whose it is; no delta against it, every entry counts as added`);
+        const old = unowned ? emptyIndex() : found;
         ctx.log(`index.sync[native:fs]: re-crawling (since ${old.lastSync ?? "never"})${ctx.drime ? " (live)" : " (simulated)"}`);
         const next = await crawl(ctx.drime);
         const delta = computeDelta(old, next, old.lastSync);
         const at = nowIso();
-        const idx: IndexFile = { version: 1, builtAt: old.builtAt ?? at, lastSync: at, entries: next };
-        await saveIndex(path, idx);
+        const idx: IndexFile = { version: 1, builtAt: old.builtAt ?? at, lastSync: at, entries: next, owner };
+        await saveOwned(ctx, path, idx, unowned);
         const counts = { added: delta.added.length, modified: delta.modified.length, deleted: delta.deleted.length };
         ctx.log(`index.sync[native:fs]: +${counts.added} ~${counts.modified} -${counts.deleted}, ${next.length} entries, lastSync=${at}`);
         return { ...payload, index: path, count: next.length, lastSync: at, delta, counts, entries: next };
@@ -200,6 +288,7 @@ const indexStatus: Op = {
         const driftSeconds = driftMs == null ? null : Math.max(0, Math.round(driftMs / 1000));
         const status = {
           index: path,
+          owner: idx.owner,
           exists: idx.builtAt != null || idx.entries.length > 0,
           count: idx.entries.length,
           builtAt: idx.builtAt,
@@ -207,6 +296,7 @@ const indexStatus: Op = {
           driftSeconds,
         };
         ctx.log(`index.status[native:fs]: ${status.count} entries, lastSync=${idx.lastSync ?? "never"}, drift=${driftSeconds ?? "n/a"}s`);
+        await noteSiblings(ctx, cfg, input, path);
         return { ...payload, ...status, status };
       },
     },
@@ -221,8 +311,8 @@ const indexBackup: Op = {
       name: "native:fs",
       supports: fsHosts,
       async run(ctx, payload, input, cfg) {
-        const path = pathOf(cfg, input);
-        const idx = await loadIndex(path);
+        const { path, idx, crawled, unowned } = await openIndex(ctx, cfg, input, false);
+        if (crawled) await saveOwned(ctx, path, idx, unowned);
         const bytes = indexBytes(idx);
         if (ctx.drime) {
           const folderId = await ctx.drime.ensureFolder(INDEX_FOLDER, { create: true });
@@ -245,8 +335,8 @@ const indexRestore: Op = {
       name: "native:fs",
       supports: fsHosts,
       async run(ctx, payload, input, cfg) {
-        const path = pathOf(cfg, input);
         if (ctx.drime) {
+          const { path, owner } = await chooseIndex(ctx, cfg, input, true);
           const folderId = await ctx.drime.ensureFolder(INDEX_FOLDER, { create: false });
           // every backup has the same name: take the newest, whatever order the listing uses
           let found: { id: number; updated_at?: string } | undefined;
@@ -259,13 +349,18 @@ const indexRestore: Op = {
           ctx.log(`index.restore[native:fs]: downloadBytes(${found.id}) -> ${path} (live)`);
           const bytes = await ctx.drime.downloadBytes(found.id);
           // parse before writing: a junk download must not replace a good index
-          let idx: IndexFile | undefined;
-          try { idx = JSON.parse(new TextDecoder().decode(bytes)); } catch { /* reported below */ }
-          if (!Array.isArray(idx?.entries)) throw new Error("index.restore: the backup is not a drime index; local index left unchanged");
+          let raw: any;
+          try { raw = JSON.parse(new TextDecoder().decode(bytes)); } catch { /* reported below */ }
+          if (!Array.isArray(raw?.entries)) throw new Error("index.restore: the backup is not a drime index; local index left unchanged");
+          const idx = normalize(raw);
+          if (idx.owner && !sameOwner(idx.owner, owner!)) throw new Error("index.restore: the backup belongs to another Drime account, workspace or API base; local index left unchanged");
+          const aside = await setAsideCorruptIndex(path);
+          if (aside) ctx.log(`index.restore[native:fs]: the local index was unusable, moved to ${aside}`);
           await saveIndex(path, idx);
           return { ...payload, index: path, count: idx.entries.length, restored: true, lastSync: idx.lastSync };
         }
-        ctx.log(`index.restore[native:fs]: would download ${INDEX_FOLDER}/${INDEX_REMOTE_NAME} -> ${path} (simulated)`);
+        ctx.log(`index.restore[native:fs]: would download ${INDEX_FOLDER}/${INDEX_REMOTE_NAME} -> ${pathOf(cfg, input)} (simulated)`);
+        const path = pathOf(cfg, input);
         const idx = await loadIndex(path);
         return { ...payload, index: path, count: idx.entries.length, restored: false, simulated: true };
       },
@@ -313,13 +408,17 @@ const syncFolder: Op = {
         const localDir = String(cfg?.local ?? input?.local ?? input?.localDir ?? "").trim();
         const remoteFolder = String(cfg?.remote ?? input?.remote ?? input?.remoteFolder ?? "").replace(/^\/+|\/+$/g, "");
         const dryRun = !!(cfg?.["dry-run"] ?? cfg?.dryRun ?? input?.["dry-run"] ?? input?.dryRun);
-        const path = pathOf(cfg, input);
+        const includeHidden = !!(cfg?.["include-hidden"] ?? cfg?.includeHidden ?? input?.["include-hidden"] ?? input?.includeHidden);
         if (!localDir) throw new Error("sync.folder: a local directory is required");
 
-        const idx = await loadIndex(path);
-        const local = await walkLocalDir(localDir);
+        const { files: local, excluded } = await walkLocalDir(localDir, { includeHidden });
+        const { path, idx, unowned } = await openIndex(ctx, cfg, input, !dryRun);
         const plan = planFolderSync(local, idx, remoteFolder);
         ctx.log(`sync.folder[native:fs]: ${local.length} local files vs index ${path}${ctx.drime ? " (live)" : " (simulated)"}${dryRun ? " [dry-run]" : ""}`);
+        if (excluded.unreadable) ctx.log(`sync.folder[native:fs]: skipped ${excluded.unreadable} unreadable file(s)/folder(s) under ${localDir}`);
+        if (excluded.hidden || excluded.secret || excluded.symlink) {
+          ctx.log(`sync.folder[native:fs]: excluded ${excluded.hidden} hidden, ${excluded.secret} key/credential, ${excluded.symlink} symlink (--include-hidden uploads hidden and key files, never symlinks)`);
+        }
 
         const byPath = new Map(idx.entries.map((e) => [e.path, e] as const));
         const added: string[] = [];
@@ -351,11 +450,11 @@ const syncFolder: Op = {
           }
         } finally {
           // record what DID upload, so a re-run after a failure does not upload it again
-          if (!dryRun) await saveIndex(path, { ...idx, entries: [...byPath.values()] });
+          if (!dryRun) await saveOwned(ctx, path, { ...idx, entries: [...byPath.values()] }, unowned);
         }
         const counts = { added: added.length, updated: updated.length, skipped: skipped.length };
         ctx.log(`sync.folder[native:fs]: +${counts.added} ~${counts.updated} =${counts.skipped}${dryRun ? " (dry-run, nothing persisted)" : ""}`);
-        return { ...payload, localDir, remoteFolder, dryRun, index: path, counts, added, updated, skipped };
+        return { ...payload, localDir, remoteFolder, dryRun, index: path, counts, added, updated, skipped, excluded };
       },
     },
   ],
@@ -381,15 +480,22 @@ const offload: Op = {
           bigBytes: Number(g("bigBytes") ?? 100_000_000), maxBytes: Number(g("maxBytes") ?? 1_500_000_000),
         };
         if (!localDir) throw new Error("offload: a local directory is required");
-        const idxPath = pathOf(cfg, input);
-        const idx = await loadIndex(idxPath);
-        const byPath = new Map(idx.entries.map((e) => [e.path, e] as const));
-        const local = await walkLocalDir(localDir);
+        const { files: local, excluded } = await walkLocalDir(localDir);
         const plan = planOffload(local, await lastOpenedMap(local.map((f) => f.absPath)), rules);
         const live = !!ctx.drime && apply;
         ctx.log(`offload[native:fs]: ${plan.length} candidate files in ${localDir} ${apply ? "(apply)" : "[dry-run]"}`);
+        if (excluded.unreadable) ctx.log(`offload[native:fs]: skipped ${excluded.unreadable} unreadable file(s)/folder(s) under ${localDir}`);
+        if (excluded.hidden || excluded.secret || excluded.symlink) {
+          ctx.log(`offload[native:fs]: excluded ${excluded.hidden} hidden, ${excluded.secret} key/credential, ${excluded.symlink} symlink (never uploaded or trashed)`);
+        }
         const done: any[] = [], failed: any[] = [];
         const todo = plan.filter((p) => p.action !== "skip");
+        const trash = join(homedir(), ".Trash");
+        if (live && todo.some((t) => t.action === "purge") && !(await stat(trash).then((s) => s.isDirectory(), () => false))) {
+          throw new Error(`storage.offload: no Trash folder at ${trash}, so purged files have nowhere to go; nothing was uploaded or moved (create the folder, or run without --apply)`);
+        }
+        const { path: idxPath, idx, unowned } = await openIndex(ctx, cfg, input, apply);
+        const byPath = new Map(idx.entries.map((e) => [e.path, e] as const));
         for (const item of todo) {
           const remotePath = `${remote}/${item.relPath}`;
           const known = byPath.get(remotePath);
@@ -413,16 +519,16 @@ const offload: Op = {
             byPath.set(remotePath, { id, name: item.relPath.split("/").pop()!, path: remotePath, parent_id: null, size: item.size, updated_at: new Date(Math.max(item.mtimeMs, Date.now())).toISOString(), type: "file" });
             let trashed = false;
             if (item.action === "purge" && live) {
-              await rename(item.absPath, join(homedir(), ".Trash", `${Date.now()}-${item.absPath.split("/").pop()}`));
+              await moveToTrash(item.absPath, join(trash, `${Date.now()}-${item.absPath.split("/").pop()}`));
               trashed = true;
             }
             done.push({ ...row, id, trashed });
           } catch (e: any) { failed.push({ ...row, error: String(e?.message ?? e) }); }
         }
-        if (apply) await saveIndex(idxPath, { ...idx, entries: [...byPath.values()] });
+        if (apply) await saveOwned(ctx, idxPath, { ...idx, entries: [...byPath.values()] }, unowned);
         const counts = { candidates: plan.length, purge: todo.filter((t) => t.action === "purge").length, keep: todo.filter((t) => t.action === "keep").length, failed: failed.length };
         ctx.log(`offload[native:fs]: purge=${counts.purge} keep=${counts.keep} failed=${counts.failed}${apply ? "" : " (dry-run, nothing changed)"}`);
-        return { ...payload, localDir, remote, apply, counts, files: done, failed };
+        return { ...payload, localDir, remote, apply, counts, files: done, failed, excluded };
       },
     },
   ],

@@ -1,6 +1,9 @@
 // Offload planning: decide, per local file, what to do from last-opened age and size.
 // plan* is PURE (testable); lastOpenedMap shells out to Spotlight metadata.
 import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
+import { constants, createReadStream } from "node:fs";
+import { copyFile, rename, rm, stat, unlink, utimes } from "node:fs/promises";
 import { promisify } from "node:util";
 import type { LocalFile } from "./index-store.ts";
 
@@ -47,4 +50,34 @@ export async function lastOpenedMap(paths: string[]): Promise<Map<string, number
     } catch { /* mdls unavailable (non-macOS): mtime is the only signal */ }
   }
   return out;
+}
+
+async function fingerprint(path: string): Promise<string> {
+  const hash = createHash("sha256");
+  let size = 0;
+  for await (const chunk of createReadStream(path)) {
+    hash.update(chunk);
+    size += chunk.length;
+  }
+  return `${size}:${hash.digest("hex")}`;
+}
+
+/** Move `src` into the Trash. Across volumes a rename fails (EXDEV), so copy, check
+ *  size and SHA-256 of the copy, and only then remove the original. */
+export async function moveToTrash(src: string, dest: string, move: typeof rename = rename): Promise<void> {
+  try {
+    return await move(src, dest);
+  } catch (e: any) {
+    if (e.code !== "EXDEV") throw e;
+  }
+  try {
+    await copyFile(src, dest, constants.COPYFILE_EXCL);
+    if ((await fingerprint(src)) !== (await fingerprint(dest))) throw new Error("the copy in the Trash does not match; local file kept");
+    const s = await stat(src);
+    await utimes(dest, s.atime, s.mtime);
+  } catch (e: any) {
+    if (e.code !== "EEXIST") await rm(dest, { force: true }); // never remove a file that was already there
+    throw e;
+  }
+  await unlink(src);
 }

@@ -82,6 +82,31 @@ elsewhere). The index path defaults to `~/.drime/index.json`, overridable with t
 `--index <path>` flag or the `DRIME_INDEX` env var (resolved by `resolveIndexPath`).
 With `DRIME_SIMULATE=1` the default is `~/.drime/index.simulated.json`.
 
+Only a missing file is not an error. An unreadable file, invalid JSON or JSON
+without an `entries` array is an error and the file is left untouched; `index.build` and
+`index.restore` first move it to `<path>.corrupt-<timestamp>`. Writes go to a temp file that
+is renamed over the index, keeping its mode; a symlinked index is written through.
+
+Each index records whose drive it mirrors in `owner`: the API base, the user id and the
+workspace id (never a token, name or email). Every live command that uses the index first
+asks `GET /users/me`, and stops if that gives no user id.
+
+- Default path: if `~/.drime/index.json` belongs to someone else, a sibling is used instead,
+  `index.u<userId>-w<workspaceId>.json` (plus a hash of the API base if it is not the
+  default), and the log says so.
+- `--index` or `DRIME_INDEX`: a file that belongs to someone else is an error.
+- `sync.folder`, `storage.offload` and `index.backup` trust only an index that records the
+  current owner. With no file, or one without `owner`, they read Drive first (this can take a
+  while on a large Drive); `index.backup` saves the result before uploading it. `index.build`
+  and `index.sync` read Drive anyway (`index.sync` counts every entry of an unowned index as
+  added). A file without `owner` that has entries is copied to `<path>.unowned-<timestamp>`
+  before it is replaced. Dry runs write nothing.
+- `index.restore` refuses a backup that belongs to someone else. A backup without `owner`
+  is restored as it is and checked by the next command.
+- `index.find` and `index.status` make no API call: they read the chosen or default file,
+  return its `owner`, and mention sibling files.
+- A simulated run will not write over an index that has an `owner`.
+
 All drive access still goes through the **official API only**: `index.build`/`index.sync`
 crawl with the paginated `list`, and `index.backup`/`index.restore` use `ensureFolder` +
 `uploadFile` / `downloadBytes`. There is no server-side changes endpoint, so `index.sync`
@@ -289,13 +314,13 @@ Two **composite** recipes built on capabilities already in the toolkit — the s
 local index (`index.*`) and local ffmpeg (`media.*`) — showing that a new feature is
 usually one custom op plus a few lines of YAML, not new plumbing.
 
-### `sync.folder <local> <remote> [--dry-run]`
+### `sync.folder <local> <remote> [--dry-run] [--include-hidden]`
 
 One-way **upload** sync of a local directory up to Drive, over the same local index the
 `index.*` recipes keep (`src/index-store.ts`). The `syncFolder` custom op:
 
-1. `walkLocalDir(local)` lists every file under the directory (relative paths, size,
-   mtime floored to ms so the watermark round-trips exactly).
+1. `walkLocalDir(local)` lists the files under the directory (relative paths, size,
+   mtime floored to ms so the watermark round-trips exactly). Some are left out, see below.
 2. `planFolderSync(...)` — a **pure** function — diffs each file against the matching
    index entry (the mirror of what is already on Drive): **added** (no entry),
    **updated** (size differs or local mtime is past the entry's `updated_at`), or
@@ -304,6 +329,29 @@ One-way **upload** sync of a local directory up to Drive, over the same local in
    (official API), then refreshes that index entry so the next run skips it.
 4. `--dry-run` reports the same `{ added, updated, skipped }` counts but uploads nothing
    and leaves the index untouched.
+
+By default the walk leaves out, and counts in the result's `excluded: { hidden, secret,
+symlink, unreadable }` (also on `--dry-run`):
+
+- **hidden**: anything with a path segment starting with `.` (`.env`, `.git/…`).
+- **secret**: `*.pem`, `*.p12`, `*.pfx`, `*.jks`, `*.keystore`, `*.kdbx`, `*.ppk`, `id_rsa*`,
+  `id_dsa*`, `id_ecdsa*`, `id_ed25519*` and `*.key` (Apple Keynote documents are kept).
+  Matching is by name, ignores case, and does not catch every kind of credential file.
+- **symlink**: symlinked files and folders are never uploaded or followed. The folder you
+  name may itself be a symlink.
+
+`--include-hidden` also uploads hidden and key/credential files; it does not affect symlinks.
+Files that an earlier run already uploaded stay on Drime and in the index.
+
+`storage.offload` uses the same walk with no override: hidden, key/credential and symlinked
+files are never uploaded or moved to the Trash.
+
+For both, a missing folder is an error (`folder not found: ...`). A subfolder or file that
+cannot be read is logged, counted in `excluded.unreadable` and left out; the rest continues.
+
+`storage.offload --apply true` needs an existing `~/.Trash` when any file is to be purged,
+and otherwise stops before uploading. If the Trash is on another volume, the file is copied
+there, checked by size and SHA-256, and only then removed.
 
 It is **cli/daemon-only** (`native:fs`, filesystem access), exactly like the `index.*`
 ops; on browser/extension it legitimately has no provider (the parity test treats such

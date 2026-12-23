@@ -1,9 +1,10 @@
 # maturity: draft — local -> Drime offload by last-opened age and size. Dry-run unless --apply true.
 # Rules (first match wins): size >= bigBytes and unopened >= keepDays -> upload, verify, trash local; unopened >= purgeDays ->
 # same; unopened >= keepDays -> upload + verify, keep local; else untouched. "Opened" = Spotlight
-# kMDItemLastUsedDate, never older than mtime. Local copies go to ~/.Trash only after server-side SHA-256 verify.
+# kMDItemLastUsedDate, never older than mtime. Hidden, key/credential and symlinked files are never touched.
+# Local copies go to ~/.Trash only after server-side SHA-256 verify.
 id: storage.offload
-summary: Offload local files to Drime by last-opened age and size (6mo/1mo/100MB rules)
+summary: Offload local files to Drime by last-opened age and size (6mo/1mo/100MB rules; never hidden, key or symlinked files)
 examples:
   - drime storage offload ~/Downloads
   - drime storage offload ~/Documents --apply true

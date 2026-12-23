@@ -26,26 +26,63 @@ export class DrimeError extends Error {
   }
 }
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+/** setTimeout that rejects as soon as `signal` aborts. */
+const sleep = (ms: number, signal: AbortSignal) => new Promise<void>((resolve, reject) => {
+  if (signal.aborted) return reject(signal.reason);
+  const onAbort = () => { clearTimeout(timer); reject(signal.reason); };
+  const timer = setTimeout(() => { signal.removeEventListener("abort", onAbort); resolve(); }, ms);
+  signal.addEventListener("abort", onAbort, { once: true });
+});
 
-/** fetch that retries network errors, 429, 503 and Cloudflare HTML 403s. */
+/** Longest Retry-After we wait for; a server asking for more gets its response returned instead. */
+const MAX_RETRY_AFTER_MS = 60_000;
+
+/** Retry-After in ms (delta-seconds or HTTP-date); undefined when absent, invalid or already past. */
+function retryAfterMs(value: string | null): number | undefined {
+  if (!value) return undefined;
+  const ms = Number.isFinite(Number(value)) ? Number(value) * 1000 : Date.parse(value) - Date.now();
+  return ms > 0 ? ms : undefined;
+}
+
+/** `idempotent` marks a POST that is safe to repeat; it stays client-side (Request drops unknown keys). */
+export type RetryInit = RequestInit & { idempotent?: boolean };
+
+/** Can the server receive this twice without a second effect? Laravel spoofing makes some POSTs a PUT/DELETE. */
+async function repeatable(req: Request): Promise<boolean> {
+  if (["GET", "HEAD", "OPTIONS", "PUT", "DELETE"].includes(req.method)) return true;
+  if (req.method !== "POST") return false;
+  const type = req.headers.get("content-type") ?? "";
+  let spoofed: unknown = new URL(req.url).searchParams.get("_method");
+  // An unreadable body counts as not repeatable.
+  if (!spoofed && type.includes("json")) spoofed = await req.clone().json().then((b: any) => b?._method, () => undefined);
+  if (!spoofed && type.includes("form")) spoofed = await req.clone().formData().then((f) => f.get("_method"), () => undefined);
+  return /^(put|delete)$/i.test(String(spoofed));
+}
+
+/**
+ * fetch that retries 429, 503 and Cloudflare HTML 403s (the request was not processed), plus network errors
+ * and 502 for repeatable requests only: retrying any other POST/PATCH could repeat an upload or invite.
+ * Aborting the request's signal stops retries and waits at once.
+ */
 export function retryingFetch(inner: typeof fetch, retryBaseMs = 1000, maxRetries = 5): typeof fetch {
-  return async (input, init) => {
+  return async (input, init?: RetryInit) => {
     const req = new Request(input as RequestInfo, init);
+    const safe = async () => init?.idempotent || repeatable(req);
     for (let attempt = 0; ; attempt++) {
-      const backoff = () => sleep(retryBaseMs ? Math.min(retryBaseMs * 2 ** attempt, 30_000) + Math.random() * 300 : 0);
+      const backoff = () => sleep(retryBaseMs ? Math.min(retryBaseMs * 2 ** attempt, 30_000) + Math.random() * 300 : 0, req.signal);
       let res: Response;
       try {
         res = await inner(req.clone());
       } catch (e) {
-        if (attempt < maxRetries) { await backoff(); continue; }
+        if (!req.signal.aborted && attempt < maxRetries && (await safe())) { await backoff(); continue; }
         throw e;
       }
-      const transient = res.status === 429 || res.status === 503 || res.status === 502;
+      const transient = res.status === 429 || res.status === 503 || (res.status === 502 && (await safe()));
       const waf = res.status === 403 && (res.headers.get("content-type") ?? "").includes("text/html");
       if ((transient && attempt < maxRetries) || (waf && attempt < 2)) {
-        const after = Number(res.headers.get("retry-after"));
-        await (Number.isFinite(after) && after > 0 ? sleep(after * 1000) : backoff());
+        const after = retryAfterMs(res.headers.get("retry-after"));
+        if (after !== undefined && after > MAX_RETRY_AFTER_MS) return res;
+        await (after !== undefined ? sleep(after, req.signal) : backoff());
         continue;
       }
       return res;
@@ -68,6 +105,14 @@ export type FileEntry = {
   [k: string]: unknown;
 };
 
+/** Unset or empty means the personal workspace (0); a typo must not silently mean the same. */
+function toWorkspaceId(value: unknown, name: string): number {
+  if (value === undefined || value === null || value === "") return 0;
+  const id = typeof value === "number" || /^\s*\d+\s*$/.test(String(value)) ? Number(value) : NaN;
+  if (!Number.isSafeInteger(id) || id < 0) throw new Error(`${name} must be a non-negative integer, got "${value}"`);
+  return id;
+}
+
 export function createDrime(opts: DrimeOptions = {}) {
   const base = (opts.base ?? "https://app.drime.cloud/api/v1").replace(/\/$/, "");
   const workspaceId = opts.workspaceId ?? 0;
@@ -85,13 +130,13 @@ export function createDrime(opts: DrimeOptions = {}) {
   };
 
   /** Untyped JSON call. */
-  async function request<T = any>(method: string, path: string, opts2: { query?: Record<string, unknown>; body?: unknown; form?: FormData } = {}): Promise<T> {
+  async function request<T = any>(method: string, path: string, opts2: { query?: Record<string, unknown>; body?: unknown; form?: FormData; idempotent?: boolean; signal?: AbortSignal } = {}): Promise<T> {
     const target = url(path, opts2.query);
     const headers: Record<string, string> = { Accept: "application/json", ...auth };
     let body: BodyInit | undefined;
     if (opts2.form) body = opts2.form;
     else if (opts2.body !== undefined) { headers["Content-Type"] = "application/json"; body = JSON.stringify(opts2.body); }
-    const res = await doFetch(target, { method, headers, body, redirect: "manual" });
+    const res = await doFetch(target, { method, headers, body, redirect: "manual", signal: opts2.signal, idempotent: opts2.idempotent } as RetryInit);
     const text = await res.text();
     let json: any;
     try { json = text ? JSON.parse(text) : {}; } catch { json = undefined; }
@@ -140,7 +185,7 @@ export function createDrime(opts: DrimeOptions = {}) {
      *  fixes workspaceId, but cross-workspace recipes (provision/report/clone/broadcast)
      *  must target many; this re-binds so list/upload/ensureFolder/space-usage all carry
      *  the right `workspaceId` query param. Cheap: no new auth, shares the retry policy. */
-    withWorkspace: (id: number) => createDrime({ ...opts, workspaceId: Number(id) || 0 }),
+    withWorkspace: (id: number) => createDrime({ ...opts, workspaceId: toWorkspaceId(id, "workspace id") }),
     /** Auto simple/multipart upload (multipart at >= 5 MiB). */
     uploadFile: (data: up.UploadInput, name: string, o?: up.UploadOptions) => up.uploadFile(core, data, name, o),
     /** Download by entry id or hash; returns the streaming Response. */
@@ -185,5 +230,5 @@ export type Drime = ReturnType<typeof createDrime>;
 export function drimeFromEnv(env: Record<string, string | undefined> = (globalThis as any).process?.env ?? {}, extra: DrimeOptions = {}): Drime {
   const token = env.DRIME_API_TOKEN || env.DRIME_TOKEN;
   if (!token && !extra.token) throw new Error("DRIME_API_TOKEN is not set. Create one at app.drime.cloud -> Settings -> Developers.");
-  return createDrime({ token, base: env.DRIME_BASE || undefined, workspaceId: Number(env.DRIME_WORKSPACE_ID ?? 0) || 0, ...extra });
+  return createDrime({ token, base: env.DRIME_BASE || undefined, workspaceId: toWorkspaceId(env.DRIME_WORKSPACE_ID, "DRIME_WORKSPACE_ID"), ...extra });
 }

@@ -4,9 +4,9 @@ import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { request as httpRequest } from "node:http";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { parse as parseYaml } from "yaml";
 import { registry, byId } from "./registry.ts";
@@ -16,7 +16,7 @@ import { buildCli } from "./surfaces/cli.ts";
 import { generateExtension } from "./surfaces/extension.ts";
 import { toJsonSchema } from "./jsonschema.ts";
 import { jsonSafe } from "./surface-data.ts";
-import { loadIndex, resolveIndexPath } from "./index-store.ts";
+import { loadIndex, resolveIndexPath, saveIndex } from "./index-store.ts";
 
 const root = mkdtempSync(join(tmpdir(), "drime-live-"));
 after(() => rmSync(root, { recursive: true, force: true }));
@@ -44,6 +44,7 @@ function fake(o: Fake = {}) {
     const body = type.includes("json") ? await req.json() : type.includes("multipart") ? Object.fromEntries((await req.formData()) as any) : undefined;
     calls.push({ method: req.method, path, query: u.searchParams, body });
     const json = (j: unknown, status = 200) => new Response(JSON.stringify(j), { status, headers: { "content-type": "application/json" } });
+    if (path === "/users/me") return json({ user: { id: 1 } });
     if (path.startsWith("/file-entries/download/")) return new Response((o.bytes ?? new TextEncoder().encode("Subject: hi\n\nbody")) as any);
     if (path === "/drive/file-entries") {
       const parent = u.searchParams.get("parentIds");
@@ -302,8 +303,88 @@ test("sync.folder keeps the progress made before a failed upload", async () => {
   assert.equal(f.sent("POST", "/uploads")[0].body.fileHash, createHash("sha256").update("a").digest("hex"));
 });
 
+// a folder holding one ordinary file among everything a walk must be careful with
+const risky = () => {
+  const base = mkdtempSync(join(root, "risky-"));
+  const dir = join(base, "chosen");
+  const put = (rel: string, content = "x") => {
+    mkdirSync(join(base, rel, ".."), { recursive: true });
+    writeFileSync(join(base, rel), content);
+  };
+  put("chosen/ok.txt");
+  put("chosen/.env");
+  put("chosen/.git/config");
+  put("chosen/sub/ID_RSA");
+  put("chosen/server.key", "fake pem-style text");
+  put("outside/private.txt");
+  symlinkSync(join(base, "outside"), join(dir, "linked-dir"));
+  symlinkSync(join(base, "outside", "private.txt"), join(dir, "linked-file.txt"));
+  symlinkSync(dir, join(dir, "sub", "loop"));
+  return { base, dir };
+};
+const uploaded = (f: ReturnType<typeof fake>) => f.sent("POST", "/uploads").map((c) => (c.body.file as File).name).sort();
+
+test("sync.folder leaves out hidden, key and symlinked files, and says how many", async () => {
+  const { base, dir } = risky();
+  const index = join(base, "index.json");
+  const env = { id: 5, name: ".env", path: "R/.env", parent_id: null, size: 1, type: "env" };
+  await saveIndex(index, { version: 1, builtAt: null, lastSync: null, entries: [env], owner: { base: fake().drime.base, userId: 1, workspaceId: 0 } });
+  symlinkSync(dir, join(base, "alias")); // the chosen folder may itself be a symlink
+  const excluded = { hidden: 2, secret: 2, symlink: 3, unreadable: 0 };
+  const dry = await go("sync.folder", { local: dir, remote: "R", index, "dry-run": true }, { drime: fake().drime });
+  assert.deepEqual(dry.result.excluded, excluded);
+  const f = fake();
+  const r = await go("sync.folder", { local: join(base, "alias"), remote: "R", index }, { drime: f.drime });
+  assert.equal(r.ok, true, r.error);
+  assert.deepEqual(uploaded(f), ["ok.txt"]);
+  assert.deepEqual(r.result.excluded, excluded);
+  assert.deepEqual((await loadIndex(index)).entries.find((e) => e.path === "R/.env"), env);
+});
+
+test("sync.folder --include-hidden adds hidden and key files but never follows a symlink", async () => {
+  const { base, dir } = risky();
+  const f = fake();
+  const r = await go("sync.folder", { local: dir, remote: "R", index: join(base, "index.json"), "include-hidden": true }, { drime: f.drime });
+  assert.equal(r.ok, true, r.error);
+  assert.deepEqual(uploaded(f), [".env", "ID_RSA", "config", "ok.txt", "server.key"]);
+  assert.deepEqual(r.result.excluded, { hidden: 0, secret: 0, symlink: 3, unreadable: 0 });
+});
+
+test("sync.folder uploads a Keynote .key (a zip) but not a private .key", async () => {
+  const dir = mkdtempSync(join(root, "keynote-"));
+  writeFileSync(join(dir, "talk.key"), "PK fake zip");
+  writeFileSync(join(dir, "private.key"), "fake pem-style text");
+  const f = fake();
+  const r = await go("sync.folder", { local: dir, remote: "R", index: join(dir, "..", "keynote.json") }, { drime: f.drime });
+  assert.equal(r.ok, true, r.error);
+  assert.deepEqual(uploaded(f), ["talk.key"]);
+});
+
+test("storage.offload never uploads or trashes a key file or a symlinked outside file", async () => {
+  const { base, dir } = risky();
+  const old = new Date(Date.now() - 400 * 86_400_000);
+  for (const rel of ["chosen/ok.txt", "chosen/sub/ID_RSA", "chosen/server.key", "outside/private.txt"]) utimesSync(join(base, rel), old, old);
+  const home = process.env.HOME;
+  process.env.HOME = join(base, "home"); // the Trash must be a temporary one
+  try {
+    assert.equal(homedir(), join(base, "home"));
+    mkdirSync(join(homedir(), ".Trash"), { recursive: true });
+    const f = fake();
+    const r = await go("storage.offload", { local: dir, apply: "true", index: join(base, "index.json") }, { drime: f.drime });
+    assert.equal(r.ok, true, r.error);
+    assert.deepEqual(uploaded(f), ["ok.txt"]);
+    assert.deepEqual(r.result.excluded, { hidden: 2, secret: 2, symlink: 3, unreadable: 0 });
+    assert.equal(readdirSync(join(homedir(), ".Trash")).length, 1);
+    for (const rel of ["chosen/sub/ID_RSA", "chosen/server.key", "chosen/linked-file.txt", "outside/private.txt"]) assert.ok(existsSync(join(base, rel)), rel);
+  } finally {
+    if (home === undefined) delete process.env.HOME;
+    else process.env.HOME = home;
+  }
+});
+
 test("drime ui: loopback only, same-origin or extension, no file traversal", async () => {
-  const env: Record<string, string | undefined> = { ...process.env, PORT: "0", DRIME_SIMULATE: "1" };
+  const token = "live-test-ui-token";
+  const env: Record<string, string | undefined> = { ...process.env, PORT: "0", DRIME_SIMULATE: "1", DRIME_UI_TOKEN: token };
   delete env.DRIME_API_TOKEN;
   delete env.DRIME_TOKEN;
   const server = spawn(process.execPath, [join(import.meta.dirname, "run-ui.ts")], { env, stdio: ["ignore", "pipe", "inherit"] });
@@ -322,14 +403,14 @@ test("drime ui: loopback only, same-origin or extension, no file traversal", asy
         req.on("error", reject);
         req.end(body);
       });
-    const json = { "content-type": "application/json" };
+    const json = { "content-type": "application/json", "x-drime-ui-token": token };
     const body = JSON.stringify({ id: "account.usage", input: {} });
     assert.equal((await call("/")).status, 200);
     assert.equal((await call("/registry.json")).status, 200);
     for (const path of ["/../package.json", "/%2e%2e/package.json", "/run-ui.ts"]) assert.equal((await call(path)).status, 404, path);
     assert.equal((await call("/run", { ...json, origin: "https://evil.example" }, body)).status, 403);
     assert.equal((await call("/", { host: `evil.example:${port}` })).status, 403);
-    assert.equal((await call("/run", { "content-type": "text/plain" }, body)).status, 415);
+    assert.equal((await call("/run", { ...json, "content-type": "text/plain" }, body)).status, 415);
     assert.equal((await call("/run", json, "{")).status, 400);
     const ok = await call("/run", { ...json, origin: `http://127.0.0.1:${port}` }, body);
     assert.equal(JSON.parse(ok.text).ok, true, ok.text);
