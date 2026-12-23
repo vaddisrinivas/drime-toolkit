@@ -1,0 +1,14 @@
+# maturity: live — open a .eml file as a readable email: parsed headers (From/To/
+# Subject/Date), the HTML or text body, and the attachment list — no Gmail, no import.
+# Primary host: the browser extension. The HTML body renders in a sandboxed frame.
+id: view.email
+summary: View an .eml file as a rendered email
+examples:
+  - drime view email 488163222
+effects: read
+needs: [api]
+args:
+  input: { type: string, desc: Drive id (or local path) of the .eml file }
+steps:
+  - fetch
+  - { custom: render, with: { kind: email } }

@@ -1,0 +1,23 @@
+# maturity: live — spec-backed (GET /drive/file-entries?workspaceId= to read the tree, POST /folders?workspaceId= to recreate it)
+id: workspace.clone-structure
+summary: Copy a workspace's folder skeleton into one or more destination workspaces
+examples:
+  - drime workspace clone-structure 1873 1874,1875
+effects: write
+needs: [api]
+providers: [api]
+args:
+  src: { type: number, desc: source workspace id }
+  dst:
+    type: array
+    items: { type: number }
+    desc: destination workspace id(s) (comma-separated on the CLI)
+steps:
+  - { op: wstree, as: tree, with: { workspaceId: "{{input.src}}" } }
+  - foreach: input.dst
+    as: dst
+    do:
+      - foreach: vars.tree.folders
+        as: path
+        do:
+          - { op: wsmkdir, with: { workspaceId: "{{vars.dst}}", path: "{{vars.path}}" } }

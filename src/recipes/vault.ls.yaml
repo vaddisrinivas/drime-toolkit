@@ -1,0 +1,19 @@
+# maturity: live — spec-backed (GET /vault/file-entries)
+# Lists ciphertext references (names/ids/sizes/iv/hash). Names may themselves be
+# encrypted client-side; this recipe returns what the API returns, never decrypting.
+id: vault.ls
+summary: List vault entries (ciphertext references — ids, names, sizes; no decryption)
+examples:
+  - drime vault ls
+  - drime vault ls --folder 111347
+  - drime vault ls --backup
+effects: read
+needs: [api]
+providers: [api]
+options:
+  folder: { type: string, default: "0", desc: "Vault folder id (0 = root)" }
+  backup: { type: boolean, default: false, desc: List backup files instead of regular files }
+  limit: { type: number, default: 200, desc: Max entries to return }
+steps:
+  - op: vaultLs
+    with: { folder: "{{input.folder}}", backup: "{{input.backup}}", limit: "{{input.limit}}" }

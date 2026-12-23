@@ -1,0 +1,11 @@
+# maturity: live — revoke public sharing on an entry (official DELETE /file-entries/{id}/shareable-link).
+id: files.revoke-share
+summary: Delete the public share link of an entry
+examples:
+  - drime files revoke-share 488163222
+effects: write
+needs: [api]
+args:
+  path: { type: string, desc: path or numeric entry id to unshare }
+steps:
+  - { op: unshare, with: { id: "{{input.path}}" } }

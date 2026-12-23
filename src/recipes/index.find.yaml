@@ -1,0 +1,21 @@
+# maturity: live — INSTANT lookup straight from the local index. Reads JSON only,
+# makes NO API call. Matches a name/path substring, or a simple *?/ glob.
+id: index.find
+summary: Instant local lookup by name or path — no API call
+examples:
+  - drime index find invoice
+  - "drime index find '*.pdf'"
+effects: read
+needs: [fs]
+providers: [native:fs]
+args:
+  query:
+    type: string
+    desc: Name/path substring, or a simple glob (* and ?)
+options:
+  index:
+    type: string
+    optional: true
+    desc: Index file path (default $DRIME_INDEX or ~/.drime/index.json)
+steps:
+  - { custom: indexFind, with: { query: "{{input.query}}", path: "{{input.index}}" } }

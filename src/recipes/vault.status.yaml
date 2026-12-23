@@ -1,0 +1,17 @@
+# maturity: live — spec-backed (GET /vault)
+# Metadata only: returns salt/iv/check so a client COULD derive the key, but this
+# recipe never decrypts. The key comes from your password, not the API token.
+id: vault.status
+summary: Show your vault status (id, salt, iv, check, onboarded) — metadata only, no decryption
+examples:
+  - drime vault status
+effects: read
+needs: [api]
+providers: [api]
+steps:
+  - op: vaultStatus
+    as: v
+  - op: set
+    with:
+      vault: "{{vars.v.entry}}"
+      onboarded: "{{vars.v.onboarded}}"

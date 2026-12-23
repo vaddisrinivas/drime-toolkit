@@ -1,0 +1,18 @@
+# maturity: live — net-new workflow over shared ops (resolves on every host, extension included)
+id: media.to-gif
+summary: Convert a video to an animated GIF and upload it
+effects: write
+needs:
+  - api
+args:
+  input:
+    type: string
+    desc: Local file or Drive id
+options:
+  to:
+    type: string
+    default: gif
+steps:
+  - fetch
+  - ffmpeg
+  - upload

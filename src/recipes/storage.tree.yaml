@@ -1,0 +1,20 @@
+# maturity: live — net-new workflow over shared ops (resolves on every host, extension included)
+id: storage.tree
+summary: Recursive listing of a folder with sizes and ages
+effects: read
+needs:
+  - api
+args:
+  folder:
+    type: string
+    default: /
+    desc: Folder id or path to scan
+steps:
+  - op: walk
+    as: listing
+    with:
+      folder: "{{input.folder}}"
+  - op: set
+    with:
+      folder: "{{input.folder}}"
+      entries: "{{vars.listing.entries}}"

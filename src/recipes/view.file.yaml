@@ -1,0 +1,21 @@
+# maturity: live — fetch a file and render it in a rich panel: email, table, image,
+# markdown, JSON or code. Auto-detects the type. Best on the browser extension, where
+# the result opens as a readable view instead of a download.
+id: view.file
+summary: View a file in a rich panel (auto-detects the type)
+examples:
+  - drime view file 488163222
+  - drime view file ./notes.md --kind markdown
+effects: read
+needs: [api]
+args:
+  input: { type: string, desc: Drive id (or local path on the CLI) to view }
+options:
+  kind:
+    type: enum
+    values: [auto, email, table, image, markdown, json, code, text]
+    default: auto
+    desc: force a specific viewer instead of auto-detecting
+steps:
+  - fetch
+  - { custom: render, with: { kind: "{{input.kind}}" } }

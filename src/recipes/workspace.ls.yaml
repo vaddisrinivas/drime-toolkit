@@ -1,0 +1,10 @@
+# maturity: live — spec-backed (GET /me/workspaces)
+id: workspace.ls
+summary: List your workspaces (name, member count, your role)
+examples:
+  - drime workspace ls
+effects: read
+needs: [api]
+providers: [api]
+steps:
+  - op: workspaces

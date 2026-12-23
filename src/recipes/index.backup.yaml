@@ -1,0 +1,16 @@
+# maturity: live — upload the local index JSON to the hidden .drime-index/ folder
+# on Drime (ensureFolder + uploadFile, both official API).
+id: index.backup
+summary: Back up the local index to the hidden .drime-index folder on Drime
+examples:
+  - drime index backup
+effects: write
+needs: [api, fs]
+providers: [native:fs]
+options:
+  index:
+    type: string
+    optional: true
+    desc: Index file path (default $DRIME_INDEX or ~/.drime/index.json)
+steps:
+  - { custom: indexBackup, with: { path: "{{input.index}}" } }

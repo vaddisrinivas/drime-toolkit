@@ -1,0 +1,18 @@
+id: storage.list
+summary: List entries in a folder
+examples:
+  - drime storage list /
+effects: read
+needs: [api]
+providers: [api]
+args:
+  folder:
+    type: string
+    default: "/"
+    desc: folder id/path
+options:
+  limit:
+    type: number
+    default: 20
+    desc: max entries
+steps: [list]

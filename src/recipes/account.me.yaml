@@ -1,0 +1,12 @@
+# maturity: live — net-new workflow over shared ops (resolves on every host, extension included)
+id: account.me
+summary: Show the signed-in Drime account
+effects: read
+needs:
+  - api
+steps:
+  - op: me
+    as: m
+  - op: set
+    with:
+      account: "{{vars.m.entry}}"

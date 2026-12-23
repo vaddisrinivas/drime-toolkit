@@ -1,0 +1,17 @@
+# maturity: live — spec-backed (GET /track/infos/{id}). Per-view event log + counts for one file.
+id: track.stats
+summary: Show access/download analytics for one tracked file
+examples:
+  - drime track stats 487159699
+effects: read
+needs: [api]
+providers: [api]
+args:
+  id: { type: number, desc: File entry id }
+steps:
+  - op: trackstats
+    with: { id: "{{input.id}}" }
+    as: s
+  - op: set
+    with:
+      stats: "{{vars.s.entry}}"

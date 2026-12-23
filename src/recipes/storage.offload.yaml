@@ -1,0 +1,23 @@
+# maturity: draft — local -> Drime offload by last-opened age and size. Dry-run unless --apply true.
+# Rules (first match wins): size >= bigBytes and unopened >= keepDays -> upload, verify, trash local; unopened >= purgeDays ->
+# same; unopened >= keepDays -> upload + verify, keep local; else untouched. "Opened" = Spotlight
+# kMDItemLastUsedDate, never older than mtime. Local copies go to ~/.Trash only after server-side SHA-256 verify.
+id: storage.offload
+summary: Offload local files to Drime by last-opened age and size (6mo/1mo/100MB rules)
+examples:
+  - drime storage offload ~/Downloads
+  - drime storage offload ~/Documents --apply true
+effects: destructive
+needs: [api, fs]
+providers: [native:fs]
+args:
+  local: { type: string, desc: Local directory to scan }
+options:
+  remote: { type: string, default: Offload, desc: Drive folder that mirrors the local tree }
+  purgeDays: { type: number, default: 180, min: 1, desc: Unopened this long -> Drime only, trash local }
+  keepDays: { type: number, default: 30, min: 1, desc: Unopened this long -> Drime plus local copy }
+  bigBytes: { type: number, default: 100000000, min: 1, desc: At or above this size -> Drime only, trash local }
+  apply: { type: string, default: "false", desc: '"true" to upload and trash; otherwise dry-run' }
+  index: { type: string, optional: true, desc: Index file path }
+steps:
+  - { custom: offload, with: { local: "{{input.local}}", remote: "{{input.remote}}", purgeDays: "{{input.purgeDays}}", keepDays: "{{input.keepDays}}", bigBytes: "{{input.bigBytes}}", apply: "{{input.apply}}", index: "{{input.index}}" } }

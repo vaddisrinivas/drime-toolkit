@@ -1,0 +1,13 @@
+# maturity: live — hash a LOCAL file (node crypto) then ask the server whether that
+# content already exists (POST /file-entries/hash/check). Local-only (cli/daemon).
+id: files.dedupe-check
+summary: Hash a local file and check whether Drime already stores it
+examples:
+  - drime files dedupe-check ./report.pdf
+effects: read
+needs: [fs]
+providers: [native:fs]
+args:
+  path: { type: string, desc: Path to the local file to hash }
+steps:
+  - { custom: dedupeCheck, with: { path: "{{input.path}}" } }

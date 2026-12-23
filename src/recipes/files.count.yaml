@@ -1,0 +1,12 @@
+# maturity: live — item count for a folder (GET /folders/{id}/count).
+id: files.count
+summary: Count the items in a folder
+examples:
+  - drime files count Documents
+  - drime files count 486487814
+effects: read
+needs: [api]
+args:
+  folder: { type: string, desc: Folder path or id }
+steps:
+  - { op: foldercount, with: { folder: "{{input.folder}}" } }

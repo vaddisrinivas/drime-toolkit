@@ -1,0 +1,19 @@
+# maturity: live — incremental sync. Re-crawl, diff against the stored lastSync
+# watermark (added / modified / deleted computed client-side — there is no
+# server-side changes endpoint), rewrite the index, record a new watermark, then
+# auto-back-up the fresh index to Drime.
+id: index.sync
+summary: Re-crawl, report what changed since last sync, then back up the index
+examples:
+  - drime index sync
+effects: write
+needs: [api, fs]
+providers: [native:fs]
+options:
+  index:
+    type: string
+    optional: true
+    desc: Index file path (default $DRIME_INDEX or ~/.drime/index.json)
+steps:
+  - { custom: indexSync, with: { path: "{{input.index}}" } }
+  - { custom: indexBackup, with: { path: "{{input.index}}" } }

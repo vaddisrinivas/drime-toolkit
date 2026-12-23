@@ -1,0 +1,12 @@
+# maturity: live — open a CSV/TSV as a table instead of raw text. Best on the extension.
+id: view.csv
+summary: View a CSV/TSV file as a table
+examples:
+  - drime view csv 488163222
+effects: read
+needs: [api]
+args:
+  input: { type: string, desc: Drive id (or local path) of the CSV/TSV }
+steps:
+  - fetch
+  - { custom: render, with: { kind: table } }

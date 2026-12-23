@@ -1,0 +1,19 @@
+# maturity: live — upload a local file (or Drive id) and mint a public share link.
+# This is the recipe the GitHub Action runs: artifact in, shareable URL out.
+id: files.release
+summary: Upload a file and return a public share link
+examples:
+  - drime files release ./dist/app.zip --allow-download true
+  - drime files release ./build/report.pdf --expires 2026-12-31T00:00:00Z
+effects: write
+needs: [api, fs]
+args:
+  input: { type: string, desc: Local file path or Drive id to upload }
+options:
+  expires: { type: string, optional: true, desc: "link expiry as ISO date-time (e.g. 2026-12-31T00:00:00Z)" }
+  password: { type: string, optional: true, desc: optional link password }
+  allow-download: { type: boolean, default: true, desc: allow downloads via the link }
+steps:
+  - fetch
+  - upload
+  - custom: sharelink

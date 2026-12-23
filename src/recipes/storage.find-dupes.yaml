@@ -1,0 +1,24 @@
+# maturity: live — read-only preview of storage.dedupe-sweep. Walk the drive, group
+# files by content hash (client-side, over the listing's hashes), and report the
+# duplicate groups + the `extras` (every copy but the first) WITHOUT trashing anything.
+# Run this first, eyeball the groups, then run dedupe-sweep to reclaim the space.
+id: storage.find-dupes
+summary: Report duplicate files by content hash (safe, read-only preview of dedupe-sweep)
+examples:
+  - drime storage find-dupes
+  - drime storage find-dupes --folder Photos
+effects: read
+needs: [api]
+args:
+  folder:
+    type: string
+    default: "/"
+    desc: where to scan
+steps:
+  - { op: walk, with: { folder: "{{input.folder}}" }, as: listing }
+  - { custom: dedupeScan }
+  - op: set
+    with:
+      folder: "{{input.folder}}"
+      duplicateGroups: "{{payload.duplicateGroups}}"
+      extras: "{{payload.extras}}"

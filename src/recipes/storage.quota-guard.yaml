@@ -1,0 +1,19 @@
+# The branching 14% case, part 3: a NUMERIC THRESHOLD.
+# Proves `when` handles number comparisons (>), not just truthy/equality.
+# run() did: read usage; if (used > max) over; else ok.
+id: storage.quota-guard
+summary: Check storage used against a threshold and report it
+effects: read
+needs: [api]
+options:
+  maxGb: { type: number, default: 500, min: 0, desc: report status over above this many GB }
+steps:
+  - op: usage
+    as: u
+  - when: "vars.u.entry.usedGB > input.maxGb"
+    do:
+      - op: set
+        with: { status: over, usedGB: "{{vars.u.entry.usedGB}}", maxGb: "{{input.maxGb}}" }
+      - stop: true
+  - op: set
+    with: { status: ok, usedGB: "{{vars.u.entry.usedGB}}", maxGb: "{{input.maxGb}}" }

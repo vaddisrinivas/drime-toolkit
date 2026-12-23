@@ -1,0 +1,28 @@
+# maturity: live — integrity audit over a whole folder. Walk recursively, then ask the
+# server to recompute each file's SHA-256 and compare it to the hash in the listing
+# (POST /file-entries/{id}/verify-integrity per file). Each pass appends to the `audited`
+# accumulator, so the result is a per-file verified/failed report. Read-only.
+id: files.audit
+summary: Verify stored-content integrity for every file in a folder (walk + per-file verify-integrity)
+examples:
+  - drime files audit
+  - drime files audit --folder Backups/2026
+effects: read
+needs: [api]
+args:
+  folder:
+    type: string
+    default: "/"
+    desc: folder to audit (recursive)
+steps:
+  - { op: walk, with: { folder: "{{input.folder}}" }, as: listing }
+  - foreach: vars.listing.entries
+    as: e
+    do:
+      - when: item.hash
+        do:
+          - { op: verify, with: { id: "{{item.id}}", sha256: "{{item.hash}}" } }
+  - op: set
+    with:
+      folder: "{{input.folder}}"
+      audited: "{{payload.audited}}"

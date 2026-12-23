@@ -1,0 +1,14 @@
+# maturity: live — net-new workflow over shared ops (search)
+id: files.find
+summary: Search the drive by name/query
+examples:
+  - drime files find invoice
+effects: read
+needs: [api]
+args:
+  query: { type: string, desc: Search text }
+options:
+  limit: { type: number, default: 50, min: 1, max: 200 }
+steps:
+  - { op: search, as: hits, with: { query: "{{input.query}}", limit: "{{input.limit}}" } }
+  - { op: set, with: { query: "{{input.query}}", entries: "{{vars.hits.entries}}" } }

@@ -1,0 +1,20 @@
+# maturity: live — net-new workflow over shared ops (fetch local -> upload). Proven live round-trip.
+id: backup.push
+summary: Upload a local file to Drime
+examples:
+  - drime backup push ./report.pdf
+effects: write
+needs: [api, fs]
+args:
+  input: { type: string, desc: Local file path to upload }
+options:
+  verify:
+    type: boolean
+    default: true
+    desc: "verify stored-content integrity after upload (POST /file-entries/{id}/verify-integrity)"
+steps:
+  - fetch
+  - { op: upload, as: stored }
+  - when: "input.verify == true"
+    do:
+      - { op: verify, with: { id: "{{vars.stored.entryId}}", sha256: "{{vars.stored.sha256}}", strict: true } }

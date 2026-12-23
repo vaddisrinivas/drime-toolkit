@@ -1,0 +1,15 @@
+# maturity: live — ported to shared ops (list)
+id: files.ls
+summary: "List a Drive folder by id or path (default: root)"
+examples:
+  - drime files ls
+  - drime files ls Projects/2026 --limit 100
+effects: read
+needs: [api]
+args:
+  folder: { type: string, optional: true, desc: "Folder id or path (default: root)" }
+options:
+  limit: { type: number, default: 50, min: 1, max: 200, desc: Max entries }
+steps:
+  - { op: list, as: listing }
+  - { op: set, with: { folder: "{{input.folder}}", entries: "{{vars.listing.entries}}" } }

@@ -1,0 +1,17 @@
+# maturity: live — spec-backed (POST /workspace)
+id: workspace.create
+summary: Create a new workspace
+examples:
+  - drime workspace create "Kids"
+effects: write
+needs: [api]
+providers: [api]
+args:
+  name: { type: string, desc: Workspace name }
+steps:
+  - op: wscreate
+    with: { name: "{{input.name}}" }
+    as: ws
+  - op: set
+    with:
+      workspace: "{{vars.ws.entry}}"

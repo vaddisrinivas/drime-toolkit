@@ -1,0 +1,13 @@
+# maturity: live — spec-backed (POST /track/setTracked). Disables Send & Track for a file.
+id: track.off
+summary: Disable view/download tracking for a file
+examples:
+  - drime track off 487159699
+effects: write
+needs: [api]
+providers: [api]
+args:
+  id: { type: number, desc: File entry id to stop tracking }
+steps:
+  - op: trackset
+    with: { id: "{{input.id}}", tracked: false }

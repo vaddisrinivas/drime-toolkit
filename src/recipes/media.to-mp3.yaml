@@ -1,0 +1,18 @@
+# maturity: live — net-new workflow over shared ops (resolves on every host, extension included)
+id: media.to-mp3
+summary: Extract audio from a video as MP3 and upload it
+effects: write
+needs:
+  - api
+args:
+  input:
+    type: string
+    desc: Local file or Drive id
+options:
+  to:
+    type: string
+    default: mp3
+steps:
+  - fetch
+  - ffmpeg
+  - upload

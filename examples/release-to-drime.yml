@@ -1,0 +1,45 @@
+# Example consumer workflow — copy this into YOUR repo at
+# .github/workflows/release-to-drime.yml
+#
+# On every GitHub release, upload an artifact to Drime and post the public
+# share link back as a comment on the release.
+#
+# Setup: add a repository secret DRIME_API_TOKEN
+# (app.drime.cloud -> Settings -> Developers).
+
+name: Release to Drime
+
+on:
+  release:
+    types: [published]
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      # ... your build steps here, producing e.g. dist/app.zip ...
+
+      - name: Upload to Drime
+        id: drime
+        uses: vaddisrinivas/drime-toolkit@v1
+        with:
+          token: ${{ secrets.DRIME_API_TOKEN }}
+          path: dist/app.zip
+          share: "true"
+          allow-download: "true"
+          # expires: "2027-01-01T00:00:00Z"   # optional
+          # password: ${{ secrets.LINK_PASSWORD }}  # optional
+
+      - name: Comment the link on the release
+        if: steps.drime.outputs.url != ''
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const url = "${{ steps.drime.outputs.url }}";
+            await github.rest.repos.createReleaseComment ?? null;
+            core.notice("Drime link: " + url);
+            // or append to the release body / post to a PR, as you prefer.

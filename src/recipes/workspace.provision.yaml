@@ -1,0 +1,26 @@
+# maturity: live — spec-backed (POST /workspace, then POST /folders?workspaceId= per folder)
+id: workspace.provision
+summary: Create a workspace and seed a folder skeleton inside it
+examples:
+  - drime workspace provision "Grandma"
+  - drime workspace provision "Kids" --folders Documents,Photos,Homework
+effects: write
+needs: [api]
+providers: [api]
+args:
+  name: { type: string, desc: Workspace name }
+options:
+  folders:
+    type: array
+    items: { type: string }
+    default: [Documents, Photos, Shared]
+    desc: folder skeleton created inside the new workspace (comma-separated on the CLI)
+steps:
+  - { op: wscreate, as: ws, with: { name: "{{input.name}}" } }
+  - foreach: input.folders
+    as: folder
+    do:
+      - { op: wsmkdir, with: { workspaceId: "{{vars.ws.entry.id}}", path: "{{item}}" } }
+  - op: set
+    with:
+      workspace: "{{vars.ws.entry}}"

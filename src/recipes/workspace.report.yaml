@@ -1,0 +1,14 @@
+# maturity: live — spec-backed (GET /me/workspaces, then GET /user/space-usage + /workspace_files per workspace)
+id: workspace.report
+summary: Per-workspace usage and file-count report across all your workspaces
+examples:
+  - drime workspace report
+effects: read
+needs: [api]
+providers: [api]
+steps:
+  - { op: workspaces, as: ws }
+  - foreach: vars.ws.entries
+    as: w
+    do:
+      - { op: wsstats, with: { workspaceId: "{{item.id}}", name: "{{item.name}}" } }

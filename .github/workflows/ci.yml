@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          # The engine runs TypeScript directly via Node's type stripping (>= 23.6).
+          node-version: "24"
+      - name: Install ffmpeg (used by the media.* ops/tests)
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: npm install
+
+      - name: "Guard: spec header intact"
+        run: npm run spec:check
+      - name: "Guard: SDK types freshly generated"
+        run: npm run sdk:gen:check
+      - name: "Guard: no private imports"
+        run: npm run standalone:check
+
+      - run: npm test

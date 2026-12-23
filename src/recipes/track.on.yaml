@@ -1,0 +1,13 @@
+# maturity: live — spec-backed (POST /track/setTracked). Enables Send & Track for a file.
+id: track.on
+summary: Enable view/download tracking for a file
+examples:
+  - drime track on 487159699
+effects: write
+needs: [api]
+providers: [api]
+args:
+  id: { type: number, desc: File entry id to track }
+steps:
+  - op: trackset
+    with: { id: "{{input.id}}", tracked: true }

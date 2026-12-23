@@ -1,0 +1,11 @@
+# maturity: live — net-new workflow over shared ops (restore)
+id: files.restore
+summary: Restore a trashed entry by id
+examples:
+  - drime files restore 1307526137
+effects: write
+needs: [api]
+args:
+  id: { type: number, desc: Entry id to restore from trash }
+steps:
+  - { op: restore, with: { id: "{{input.id}}" } }
