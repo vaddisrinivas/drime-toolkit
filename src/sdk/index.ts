@@ -158,12 +158,11 @@ export function createDrime(opts: DrimeOptions = {}) {
       if (o.expiresAt != null && !(/^\d{4}-\d{2}-\d{2}/.test(o.expiresAt) && !Number.isNaN(Date.parse(o.expiresAt)))) {
         throw new Error(`expires must be an ISO date (e.g. 2026-12-31), got "${o.expiresAt}"`);
       }
-      // the docs disagree on the request key spelling (camelCase vs snake_case): send both
       const body: Record<string, unknown> = {};
       if (o.password != null) body.password = o.password;
-      if (o.expiresAt != null) body.expiresAt = body.expires_at = o.expiresAt;
-      if (o.allowEdit != null) body.allowEdit = body.allow_edit = o.allowEdit;
-      if (o.allowDownload != null) body.allowDownload = body.allow_download = o.allowDownload;
+      if (o.expiresAt != null) body.expiresAt = o.expiresAt;
+      if (o.allowEdit != null) body.allowEdit = o.allowEdit;
+      if (o.allowDownload != null) body.allowDownload = o.allowDownload;
       const j: any = await request("POST", `/file-entries/${entryId}/shareable-link`, { body });
       const link = j?.link ?? j?.data ?? j;
       const hash: string | undefined = link?.hash;

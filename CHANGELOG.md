@@ -7,7 +7,9 @@ All notable changes to this project are documented here. The format is based on
 ## Unreleased / 1.1.0
 
 ### Changed
-- The spec is now Drime's published OpenAPI file, refreshed with `npm run spec:refresh`.
+- The spec now covers Drime's documented API (their published OpenAPI file plus endpoints
+  documented only on docs.drime.cloud), including Sign, Pages, Boards and Databases (types only,
+  no recipes yet).
 - **Breaking:** without a token, commands that need Drime now stop with an error; set
   `DRIME_SIMULATE=1` for sample data.
 - **Breaking:** destructive commands now ask for confirmation, and need `--yes` when there

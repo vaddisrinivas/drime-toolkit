@@ -211,13 +211,13 @@ test("folder args: digits are an id, a leading slash makes it a path", async () 
   assert.equal(f.calls.at(-1)!.query.get("parentIds"), "7");
 });
 
-test("share: resolves a path, sends both key spellings, refuses a weaker link than asked", async () => {
+test("share: resolves a path, sends camelCase keys only, refuses a weaker link than asked", async () => {
   const entries = [folder(1, "Docs"), entry(2, "q4.pdf", { parent_id: 1 })];
   const f = fake({ entries });
   const r = await go("files.share", { entry: "Docs/q4.pdf", expires: "2027-01-01", allowDownload: "false" }, { drime: f.drime });
   assert.equal(r.ok, true, r.error);
   assert.deepEqual(f.sent("POST", "/file-entries/2/shareable-link")[0].body, {
-    expiresAt: "2027-01-01", expires_at: "2027-01-01", allowDownload: false, allow_download: false,
+    expiresAt: "2027-01-01", allowDownload: false,
   });
   assert.equal(f.sent("POST", "/track/setTracked")[0].body.file_id, 2);
   assert.equal(r.result.passwordProtected, undefined);

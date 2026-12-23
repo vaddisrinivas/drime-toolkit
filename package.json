@@ -32,7 +32,6 @@
     "mcp": "node src/run-mcp.ts",
     "ui": "node src/run-ui.ts",
     "generate": "node src/generate.ts",
-    "spec:refresh": "bash scripts/refresh-spec.sh",
     "sdk:gen": "openapi-typescript spec/drime.openapi.yaml -o src/sdk/schema.d.ts",
     "sdk:gen:check": "bash scripts/check-sdk-gen.sh",
     "spec:check": "bash scripts/check-spec-header.sh",

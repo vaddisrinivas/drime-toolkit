@@ -324,12 +324,12 @@ Every file in this repo is exactly one of three things:
 
 | Kind | Examples | Rule |
 |---|---|---|
-| **Source of truth** | `spec/drime.openapi.yaml` | Drime's published OpenAPI file, copied by `npm run spec:refresh`. Never hand-edited; CI (`spec:check`) guards the header. |
+| **Source of truth** | `spec/drime.openapi.yaml` | Drime's documented API: their published OpenAPI file plus endpoints documented only on docs.drime.cloud pages. Generated, never hand-edited; CI (`spec:check`) guards the header. |
 | **Generated** | `src/sdk/schema.d.ts` | Derived from the spec via `npm run sdk:gen` (openapi-typescript). Never hand-edited; CI (`sdk:gen:check`) fails on staleness. Checked in so npm consumers get types without a build step. |
 | **Authored once** | `src/sdk/index.ts`, `src/sdk/uploads.ts`, the recipe engine, ops, recipes | The value a generator can't produce: auth, retries, pagination, multipart, the kernel, the step grammar. These are the only files you should edit by hand. |
 
 **Contributing checklist:**
-- Changing the API surface? Run `npm run spec:refresh` (updates `spec/` and the generated types).
+- Changing the API surface? Replace the generated spec, then run `npm run spec:lock` and `npm run sdk:gen`.
 - Adding a feature? Write a recipe YAML; don't add per-feature code to surfaces.
 - Touching `schema.d.ts`? Don't — run `npm run sdk:gen` instead.
 - CI runs `npm run check` which enforces all three guards: `spec:check`, `sdk:gen:check`, `standalone:check`.

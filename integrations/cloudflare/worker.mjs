@@ -41,7 +41,7 @@ export default {
       const created = await fetch(`${base}/file-entries/${entryId}/shareable-link`, {
         method: "POST",
         headers: { ...headers, "Content-Type": "application/json" },
-        body: JSON.stringify({ allowDownload, allow_download: allowDownload }), // docs disagree on spelling
+        body: JSON.stringify({ allowDownload }),
       });
       if (!created.ok) return new Response(`Drime error ${created.status}`, { status: 502 });
       hash = hashFrom(await created.json().catch(() => ({})));

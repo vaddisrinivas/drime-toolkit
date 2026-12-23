@@ -56,9 +56,8 @@ await setOutput("entry-id", entry.id);
 
 let url = "";
 if (makeShare) {
-  // the docs disagree on the request key spelling (camelCase vs snake_case): send both
-  const body = { allowDownload, allow_download: allowDownload };
-  if (expiresAt) body.expiresAt = body.expires_at = expiresAt;
+  const body = { allowDownload };
+  if (expiresAt) body.expiresAt = expiresAt;
   if (password) body.password = password;
   const sh = await api("POST", `/file-entries/${entry.id}/shareable-link`, body);
   const link = sh.link ?? sh.data ?? sh;
