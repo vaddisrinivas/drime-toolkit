@@ -1,0 +1,15 @@
+# maturity: live — merge the sidecar with .drime-index/tags.json (newest per file wins).
+id: tags.sync
+summary: Merge your tags with the copy on Drime and publish the result
+examples:
+  - drime tags sync
+effects: write
+needs: [api, fs]
+providers: [native:fs]
+options:
+  index:
+    type: string
+    optional: true
+    desc: Index file path (default $DRIME_INDEX or ~/.drime/index.json)
+steps:
+  - { custom: tagSync, with: { path: "{{input.index}}" } }

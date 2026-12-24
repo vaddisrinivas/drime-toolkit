@@ -1,0 +1,24 @@
+# maturity: live — edits the local tags sidecar beside the index; no API call.
+id: tags.remove
+summary: Remove your own tags on files found in the local index
+examples:
+  - drime tags remove Documents/report.pdf --tags finance,2026
+effects: write
+needs: [fs]
+providers: [native:fs]
+args:
+  query:
+    type: string
+    desc: Exact path, or a name/path substring or glob (every match is changed)
+options:
+  tags:
+    type: array
+    items: { type: string }
+    default: []
+    desc: Tags, comma separated
+  index:
+    type: string
+    optional: true
+    desc: Index file path (default $DRIME_INDEX or ~/.drime/index.json)
+steps:
+  - { custom: tagRemove, with: { query: "{{input.query}}", tags: "{{input.tags}}", path: "{{input.index}}" } }

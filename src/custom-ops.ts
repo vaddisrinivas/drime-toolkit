@@ -10,6 +10,7 @@ import { join } from "node:path";
 import { exec, resolveEntryId, sha256Hex, type Op, type OpCtx } from "./ops.ts";
 import { createDrime } from "./sdk/index.ts";
 import { buildView } from "./viewers.ts";
+import { tagAdd, tagFind, tagRemove, tagSync } from "./tag-ops.ts";
 import { lastOpenedMap, moveToTrash, planOffload } from "./offload.ts";
 import {
   chosenIndexPath,
@@ -124,7 +125,7 @@ const render: Op = {
 // (list/paginate/uploadFile/downloadBytes/ensureFolder); deltas are computed
 // client-side because there is no server-side changes endpoint.
 const fsHosts = onHosts("cli", "daemon");
-const INDEX_FOLDER = ".drime-index"; // hidden Drime folder holding the backed-up index.json
+export const INDEX_FOLDER = ".drime-index"; // hidden Drime folder holding the backed-up index.json
 const INDEX_REMOTE_NAME = "index.json";
 
 const pathOf = (cfg: any, input: any): string => resolveIndexPath(cfg?.path ?? input?.index);
@@ -152,7 +153,7 @@ function currentOwner(ctx: OpCtx): Promise<IndexOwner> {
 /** The index file this run uses. A live run never gets another owner's file: the default
  *  path falls back to a per-owner sibling, a chosen path is an error. `recovers` (build,
  *  restore) lets an unusable file through so it can be moved aside. */
-async function chooseIndex(ctx: OpCtx, cfg: any, input: any, recovers = false): Promise<{ path: string; idx: IndexFile; owner?: IndexOwner }> {
+export async function chooseIndex(ctx: OpCtx, cfg: any, input: any, recovers = false): Promise<{ path: string; idx: IndexFile; owner?: IndexOwner }> {
   const path = pathOf(cfg, input);
   const read = (p: string) => (recovers ? loadIndex(p).catch(emptyIndex) : loadIndex(p));
   const idx = await read(path);
@@ -642,5 +643,5 @@ const contactSheet: Op = {
 
 export const customOps: Record<string, Op> = Object.fromEntries(
   [thumbnail, sharelink, render, indexBuild, indexFind, indexSync, indexStatus, indexBackup, indexRestore,
-   dedupeCheck, dedupeScan, syncFolder, offload, contactSheet].map((o) => [o.id, o]),
+   dedupeCheck, dedupeScan, syncFolder, offload, contactSheet, tagAdd, tagRemove, tagFind, tagSync].map((o) => [o.id, o]),
 );

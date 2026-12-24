@@ -22,6 +22,7 @@ export type IndexEntry = {
   hash?: string;
   updated_at?: string; // ISO; the watermark delta is computed against this
   type: string; // "folder" | mime-ish file type
+  tags?: string[]; // tags Drime itself reports (read-only: the public API cannot set them)
 };
 
 /** Whose drive an index mirrors. Never a token, a name or an email. */
@@ -153,13 +154,13 @@ export async function setAsideCorruptIndex(path: string): Promise<string | undef
 }
 
 /** Write atomically (temp file, then rename), keeping an existing file's mode and any symlink. */
-export async function saveIndex(path: string, idx: IndexFile): Promise<void> {
+export async function writeJsonAtomic(path: string, doc: unknown): Promise<void> {
   const target = await linkTarget(path);
   await mkdir(dirname(target), { recursive: true });
   const mode = await stat(target).then((s) => s.mode & 0o777, () => undefined);
   const tmp = `${target}.${randomUUID()}.tmp`;
   try {
-    await writeFile(tmp, JSON.stringify(idx, null, 2), { flag: "wx", mode });
+    await writeFile(tmp, JSON.stringify(doc, null, 2), { flag: "wx", mode });
     if (mode !== undefined) await chmod(tmp, mode); // the umask may have narrowed it
     await rename(tmp, target);
   } catch (e) {
@@ -167,6 +168,8 @@ export async function saveIndex(path: string, idx: IndexFile): Promise<void> {
     throw e;
   }
 }
+
+export const saveIndex = (path: string, idx: IndexFile): Promise<void> => writeJsonAtomic(path, idx);
 
 /** Serialize exactly what saveIndex writes (used by backup to upload the same bytes). */
 export const indexBytes = (idx: IndexFile): Uint8Array => new TextEncoder().encode(JSON.stringify(idx, null, 2));
@@ -219,6 +222,11 @@ export function computeDelta(oldIdx: IndexFile, next: IndexEntry[], since: strin
 // parent, exactly like walkOp in ops.ts). Without a client it reads a small in-memory
 // catalog so the recipes run (and are testable) in simulated mode; tests drive the
 // delta with setSimulatedEntries().
+const nativeTags = (v: unknown): { tags?: string[] } => {
+  const tags = Array.isArray(v) ? v.map((t) => t?.name).filter((n): n is string => typeof n === "string") : [];
+  return tags.length ? { tags } : {};
+};
+
 export async function crawlDrime(drime: Drime): Promise<IndexEntry[]> {
   const out: IndexEntry[] = [];
   const seen = new Set<string>();
@@ -236,6 +244,7 @@ export async function crawlDrime(drime: Drime): Promise<IndexEntry[]> {
         hash: e.hash,
         updated_at: e.updated_at,
         type: e.type,
+        ...nativeTags(e.tags),
       });
       if (e.type === "folder" && !seen.has(String(e.id))) {
         seen.add(String(e.id));

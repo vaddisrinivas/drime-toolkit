@@ -314,6 +314,20 @@ Each index records the account and workspace it mirrors. With a different token 
 else is refused. `index find` and `index status` stay offline, so pass `--index` to read
 another account's file. See [docs/recipes.md](docs/recipes.md#local-only-stateful-ops).
 
+### Tags
+
+Drime's public API reports tags but cannot set them, so your tags live in a small
+`tags.json` beside the index, like the sidecar files Google Takeout writes for photos.
+
+```bash
+drime index build
+drime tags add Documents/report.pdf --tags finance,2026
+drime tags find finance           # local; also lists tags set in Drime, as of the last index sync
+drime tags sync                   # merge with .drime-index/tags.json on Drime
+```
+
+They follow a file through rename and move (by id). They do not show in Drime's own web app.
+
 ## Extending
 
 The engine is extended by **composition**, not by editing it — register additional ops
