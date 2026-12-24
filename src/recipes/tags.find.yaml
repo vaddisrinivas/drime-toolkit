@@ -1,0 +1,21 @@
+# maturity: live — Drime's own tags (as of the last index sync) plus the sidecar's.
+id: tags.find
+summary: List tagged files from the local index, no API call
+examples:
+  - drime tags find
+  - drime tags find finance
+effects: read
+needs: [fs]
+providers: [native:fs]
+args:
+  tag:
+    type: string
+    optional: true
+    desc: Only files with this tag
+options:
+  index:
+    type: string
+    optional: true
+    desc: Index file path (default $DRIME_INDEX or ~/.drime/index.json)
+steps:
+  - { custom: tagFind, with: { tag: "{{input.tag}}", path: "{{input.index}}" } }

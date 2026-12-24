@@ -27,7 +27,7 @@
     "./compile": "./dist/compile.js"
   },
   "scripts": {
-    "test": "node --test src/parity.test.ts src/live.test.ts src/safety.test.ts src/sdk/retry.test.ts src/sdk/uploads.test.ts",
+    "test": "node --test src/parity.test.ts src/live.test.ts src/safety.test.ts src/tags.test.ts src/sdk/retry.test.ts src/sdk/uploads.test.ts",
     "cli": "node src/run-cli.ts",
     "mcp": "node src/run-mcp.ts",
     "ui": "node src/run-ui.ts",

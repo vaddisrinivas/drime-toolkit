@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format is based on
 
 ## Unreleased / 1.1.0
 
+### Added
+- `tags.add`, `tags.remove`, `tags.find` and `tags.sync`: your own file tags in a sidecar beside
+  the index, synced to `.drime-index/tags.json`. The index also records the tags Drime reports.
+
 ### Changed
 - The spec now covers Drime's documented API (their published OpenAPI file plus endpoints
   documented only on docs.drime.cloud), including Sign, Pages, Boards and Databases (types only,
